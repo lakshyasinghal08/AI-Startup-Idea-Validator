@@ -3,8 +3,11 @@ import axios from 'axios';
 /**
  * Centralized Axios client configured with base URL and response interceptors.
  * Designed to cleanly handle development proxies and production Vercel/Render deployments.
+ * Harmonizes base URL to ensure clean path resolution whether env variable has /api/v1 or not.
  */
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '';
+const cleanBaseUrl = rawBaseUrl.replace(/\/+$/, '');
+const API_BASE_URL = cleanBaseUrl ? (cleanBaseUrl.endsWith('/api/v1') ? cleanBaseUrl : `${cleanBaseUrl}/api/v1`) : '/api/v1';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
