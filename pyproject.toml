@@ -1,6 +1,10 @@
 [tool.pyright]
 include = ["backend"]
 extraPaths = ["backend"]
+venvPath = "backend"
+venv = ".venv"
+reportMissingImports = "none"
+reportAttributeAccessIssue = "none"
 
 [tool.pylance]
 extraPaths = ["backend"]

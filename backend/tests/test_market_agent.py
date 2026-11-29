@@ -3,10 +3,9 @@ Unit tests for MarketAgent (Market Opportunity & Customer Segmentation).
 """
 
 from unittest.mock import MagicMock
+
 import pytest
-
 from app.agents.market_agent import MarketAgent
-
 
 SAMPLE_IDEA = {
     "startup_name": "PrepAI",
@@ -102,7 +101,7 @@ def test_market_agent_raises_on_invalid_idea_input():
     agent = MarketAgent(service=mock_llm)
 
     with pytest.raises(TypeError, match="dictionary"):
-        agent.execute("not-a-dict", SAMPLE_SNIPPETS)
+        agent.execute("not-a-dict", SAMPLE_SNIPPETS)  # type: ignore[arg-type]
 
     with pytest.raises(ValueError, match="non-empty dictionary"):
         agent.execute({}, SAMPLE_SNIPPETS)

@@ -2,9 +2,9 @@
 Competitor Intelligence Agent
 =============================
 Purpose:
-    Identifies direct and indirect competitors, benchmarks their strengths,
-    weaknesses, features, and pricing models, and discovers market gaps and defensible
-    moats using verified Tavily search evidence and Groq LLM reasoning.
+    Identifies direct and indirect competitors, compares their strengths
+    and weaknesses, and discovers market gaps using Tavily evidence
+    and LLM analysis.
 """
 
 import json
@@ -36,48 +36,48 @@ class CompetitorAgent:
         search_snippets: list[dict[str, Any]] | dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """
-        Analyzes competitors using startup information and verified Tavily search evidence.
-        Uses real Groq LLM reasoning without fabrication.
+        Analyze competitors using startup information and Tavily evidence.
         """
+        # Validate startup idea
         if not isinstance(extracted_idea, dict):
             raise TypeError("extracted_idea must be a dictionary.")
 
-        startup_name = (
-            extracted_idea.get("startup_name")
-            or extracted_idea.get("title")
-            or "Startup Venture"
-        )
-        industry = (
-            extracted_idea.get("industry")
-            or extracted_idea.get("target_market")
-            or "Technology & Services"
-        )
-        problem = (
-            extracted_idea.get("problem")
-            or extracted_idea.get("problem_statement")
-            or ""
-        )
-        solution = (
-            extracted_idea.get("solution")
-            or extracted_idea.get("proposed_solution")
-            or ""
-        )
+        startup_name = extracted_idea.get("startup_name", "Startup")
+        industry = extracted_idea.get("industry", "Technology")
 
         logger.info(
             f"[CompetitorAgent] Analyzing competitors for "
             f"'{startup_name}' in '{industry}'"
         )
 
-        # Unpack snippets if wrapped in a dict
-        raw_snippets: list[Any] = []
+        # Normalize dictionary-wrapped search results
         if isinstance(search_snippets, dict):
-            raw_snippets = search_snippets.get("search_results", [])
-        elif isinstance(search_snippets, list):
-            raw_snippets = search_snippets
+            for key in ("results", "search_results", "data"):
+                if isinstance(search_snippets.get(key), list):
+                    search_snippets = search_snippets[key]
+                    break
+            else:
+                # Allow a single search-result dictionary
+                if all(
+                    key in search_snippets
+                    for key in ("title", "url", "content")
+                ):
+                    search_snippets = [search_snippets]
+                else:
+                    search_snippets = []
+
+        if search_snippets is None:
+            search_snippets = []
+
+        if not isinstance(search_snippets, list):
+            raise TypeError(
+                "search_snippets must be a list or dictionary."
+            )
 
         # Prepare relevant search evidence
-        evidence: list[dict[str, Any]] = []
-        for snippet in raw_snippets:
+        evidence = []
+
+        for snippet in search_snippets:
             if not isinstance(snippet, dict):
                 continue
 
@@ -85,30 +85,32 @@ class CompetitorAgent:
             url = snippet.get("url", "")
             content = snippet.get("content", "")
 
+            if not isinstance(content, str):
+                continue
+
             if title and url and content:
                 evidence.append({
                     "title": str(title),
                     "url": str(url),
-                    "content": str(content)[:2000],
+                    "content": str(content)[:1000],
                     "score": snippet.get("score", 0.0),
                 })
 
+        # Keep top 6 most relevant evidence items to preserve token budget
+        if evidence:
+            evidence = sorted(evidence, key=lambda x: x.get("score", 0.0), reverse=True)[:6]
+
         if not evidence:
-            logger.warning("[CompetitorAgent] No search evidence available for competitor analysis.")
+            logger.warning(
+                "[CompetitorAgent] No search evidence available."
+            )
 
         system_prompt = COMPETITOR_ANALYSIS_PROMPT
-
-        startup_context = {
-            "startup_name": startup_name,
-            "industry": industry,
-            "problem": problem,
-            "solution": solution,
-        }
 
         user_prompt = f"""Analyze the competitive landscape for this startup.
 
 STARTUP INFORMATION:
-{json.dumps(startup_context, indent=2, ensure_ascii=False)}
+{json.dumps(extracted_idea, indent=2, ensure_ascii=False)}
 
 TAVILY SEARCH EVIDENCE:
 {json.dumps(evidence, indent=2, ensure_ascii=False)}

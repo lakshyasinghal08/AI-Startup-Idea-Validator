@@ -102,11 +102,15 @@ class MarketAgent:
                 evidence.append({
                     "title": str(title),
                     "url": url_str,
-                    "content": str(content)[:2000],
+                    "content": str(content)[:1000],
                     "score": snippet.get("score", 0.0),
                 })
                 if url_str not in source_urls:
                     source_urls.append(url_str)
+
+        # Keep top 6 most relevant evidence items to preserve token budget
+        if evidence:
+            evidence = sorted(evidence, key=lambda x: x.get("score", 0.0), reverse=True)[:6]
 
         if not evidence:
             logger.warning("[MarketAgent] No search evidence available for market analysis.")

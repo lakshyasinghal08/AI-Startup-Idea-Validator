@@ -38,7 +38,11 @@ class Settings(BaseSettings):
     )
     GROQ_API_KEY: str = Field(
         default="",
-        description="API key for Groq models (Llama 3.3)",
+        description="API key for Groq models (Llama 3.1 / 3.3)",
+    )
+    GROQ_MODEL: str = Field(
+        default="openai/gpt-oss-120b",
+        description="Groq model identifier (e.g. 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b')",
     )
     DEFAULT_LLM_PROVIDER: str = Field(
         default="groq",
