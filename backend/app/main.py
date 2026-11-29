@@ -61,6 +61,10 @@ def create_application() -> FastAPI:
         openapi_url="/openapi.json",
         lifespan=lifespan,
     )
+    origins = [
+    "http://localhost:5173",
+    "https://ai-startup-idea-validator-zeta.vercel.app",
+]
 
     # Cross-Origin Resource Sharing (CORS) Middleware
     app.add_middleware(
