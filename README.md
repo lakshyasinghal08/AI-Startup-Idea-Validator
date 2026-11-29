@@ -159,6 +159,7 @@ AI-Startup-Idea-Validator/
 │   ├── agent-design.md            # Multi-agent coordination blueprint
 │   ├── data-models.md             # Pydantic domain models & schemas
 │   └── milestone-1.md             # Milestone 1 overview
+    └──staging-deployment.md       # Staging deployment guide
 │
 ├── .gitignore
 ├── LICENSE
