@@ -260,50 +260,98 @@ class LLMService:
     # =========================================================================
 
     def _call_groq(self, system_prompt: str, user_prompt: str, temperature: float) -> str:
-        """Calls Groq API via official SDK or REST."""
-        model_name = "llama-3.3-70b-versatile"
+        """
+        Calls Groq API via official SDK or REST with model fallback cascade.
+        Prioritizes the configured model (settings.GROQ_MODEL or 'llama-3.1-8b-instant'),
+        automatically cascading to high-availability alternative Groq models if 404 (model_not_found)
+        or rate limits occur.
+        """
+        primary_model = (
+            getattr(settings, "GROQ_MODEL", None) or os.getenv("GROQ_MODEL", "")
+        ).strip() or "openai/gpt-oss-120b"
 
-        if HAS_GROQ and Groq is not None:
+        candidate_models = [
+            primary_model,
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3.8-27b",
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+        ]
+        # Deduplicate while preserving order
+        models_to_try: list[str] = []
+        for m in candidate_models:
+            if m and m not in models_to_try:
+                models_to_try.append(m)
+
+        last_error: Exception | None = None
+
+        for model in models_to_try:
+            # 1. Try via official Groq SDK
+            if HAS_GROQ and Groq is not None:
+                try:
+                    client = Groq(
+                        api_key=self.groq_key,
+                        timeout=httpx.Timeout(20.0, connect=5.0),
+                        max_retries=1,
+                    )
+                    response = client.chat.completions.create(
+                        model=model,
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        temperature=temperature,
+                        max_tokens=4096,
+                    )
+                    content = response.choices[0].message.content or ""
+                    if content.strip():
+                        logger.info("[LLMService] Groq inference successful with model '%s'", model)
+                        return content
+                except Exception as exc:  # noqa: BLE001
+                    err_msg = str(exc).lower()
+                    last_error = exc
+                    if any(kw in err_msg for kw in ["model_not_found", "does not exist", "404", "decommissioned", "not supported"]):
+                        logger.warning("[LLMService] Groq model '%s' not available or decommissioned. Trying fallback.", model)
+                        continue
+                    logger.warning("[LLMService] Groq SDK call failed for '%s': %s. Trying REST fallback.", model, exc)
+
+            # 2. Direct REST API fallback
             try:
-                client = Groq(
-                    api_key=self.groq_key,
-                    timeout=httpx.Timeout(15.0, connect=5.0),
-                    max_retries=1,
-                )
-                response = client.chat.completions.create(
-                    model=model_name,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    temperature=temperature,
-                )
-                content = response.choices[0].message.content or ""
-                if content.strip():
-                    return content
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("[LLMService] Groq SDK call failed: %s. Trying REST fallback.", exc)
+                with httpx.Client(timeout=httpx.Timeout(20.0, connect=5.0)) as http_client:
+                    resp = http_client.post(
+                        "https://api.groq.com/openai/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {self.groq_key}"},
+                        json={
+                            "model": model,
+                            "messages": [
+                                {"role": "system", "content": system_prompt},
+                                {"role": "user", "content": user_prompt},
+                            ],
+                            "temperature": temperature,
+                            "max_tokens": 4096,
+                        },
+                    )
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        content = data["choices"][0]["message"]["content"]
+                        if content and content.strip():
+                            logger.info("[LLMService] Groq REST inference successful with model '%s'", model)
+                            return content
 
-        # Direct REST API fallback
-        with httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
-            resp = client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {self.groq_key}"},
-                json={
-                    "model": model_name,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    "temperature": temperature,
-                },
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                content = data["choices"][0]["message"]["content"]
-                if content and content.strip():
-                    return content
-            raise RuntimeError(f"Groq REST API error {resp.status_code}: {resp.text}")
+                    err_text = resp.text
+                    last_error = RuntimeError(f"Groq REST error {resp.status_code}: {err_text}")
+                    if resp.status_code in (400, 404) or any(kw in err_text.lower() for kw in ["model_not_found", "does not exist", "decommissioned", "not supported"]):
+                        logger.warning("[LLMService] Groq model '%s' returned %s. Trying fallback.", model, resp.status_code)
+                        continue
+                    if resp.status_code == 429:
+                        logger.warning("[LLMService] Groq model '%s' rate-limited (429). Trying fallback.", model)
+                        continue
+            except Exception as exc:  # noqa: BLE001
+                last_error = exc
+                logger.warning("[LLMService] Groq REST call failed for '%s': %s", model, exc)
+
+        raise RuntimeError(f"Groq API error across candidate models {models_to_try}: {last_error}")
 
     def _call_openai(self, system_prompt: str, user_prompt: str, temperature: float) -> str:
         """Calls OpenAI GPT models via official SDK or REST."""
@@ -535,25 +583,64 @@ class LLMService:
     # =========================================================================
 
     def _parse_json(self, text: str) -> dict[str, Any] | None:
-        """Cleans and extracts JSON payload from raw LLM output."""
+        """Cleans and extracts JSON payload from raw LLM output with robust repair."""
         if not text:
             return None
         cleaned = text.strip()
-        # Remove ```json ... ``` code blocks
-        match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL)
-        if match:
-            cleaned = match.group(1).strip()
-        elif "{" in cleaned and "}" in cleaned:
-            start = cleaned.find("{")
-            end = cleaned.rfind("}") + 1
-            cleaned = cleaned[start:end].strip()
 
+        # 1. Strip markdown code fences if present
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+        cleaned = cleaned.strip()
+
+        # 2. Extract outermost JSON object boundaries { ... }
+        if "{" in cleaned:
+            start = cleaned.find("{")
+            end = cleaned.rfind("}")
+            if end > start:
+                candidate = cleaned[start : end + 1].strip()
+                try:
+                    parsed = json.loads(candidate)
+                    if isinstance(parsed, dict) and parsed:
+                        return parsed
+                except (json.JSONDecodeError, ValueError):
+                    pass
+
+        # 3. Direct JSON load attempt
         try:
             parsed = json.loads(cleaned)
-            return parsed if isinstance(parsed, dict) else None
-        except Exception as err:  # noqa: BLE001
-            logger.warning("[LLMService] JSON parse failed: %s. Raw text:\n%s", err, text[:200])
-            return None
+            if isinstance(parsed, dict) and parsed:
+                return parsed
+        except (json.JSONDecodeError, ValueError):
+            pass
+
+        # 4. Truncation repair: try closing dangling structures
+        if "{" in cleaned:
+            start = cleaned.find("{")
+            candidate = cleaned[start:].strip()
+            # Attempt repairs by stripping trailing commas and appending closing brackets
+            candidate = re.sub(r",\s*$", "", candidate)
+            repair_suffixes = [
+                "}",
+                "]}",
+                "]}}",
+                "\"}",
+                "\"]}",
+                "\"]}}",
+                "\"}]}",
+                "\"}]}}",
+            ]
+            for suffix in repair_suffixes:
+                try:
+                    repaired = json.loads(candidate + suffix)
+                    if isinstance(repaired, dict) and repaired:
+                        logger.info("[LLMService] Successfully recovered truncated JSON using suffix '%s'", suffix)
+                        return repaired
+                except (json.JSONDecodeError, ValueError):
+                    continue
+
+        logger.warning("[LLMService] JSON parse failed. Raw text snippet:\n%s", text[:300])
+        return None
 
 
 # Singleton instance
