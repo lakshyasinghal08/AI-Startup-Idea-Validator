@@ -367,19 +367,72 @@ The backend includes a comprehensive `pytest` and `unittest` verification suite:
 
 ---
 
-## 11. Deployment Strategy
+## 11. Staging Deployment
 
-The application is structured for rapid deployment across modern cloud platforms:
+The application is being prepared for staging deployment using **Render** for the FastAPI backend and **Vercel** for the React frontend.
 
-* **Backend Deployment (Render / Railway / Fly.io):**
-  * Runtime: Python 3.12+ Dockerfile or Python buildpack.
-  * Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-  * Environment Variables: `GROQ_API_KEY`, `TAVILY_API_KEY`, `FRONTEND_URL`.
-* **Frontend Deployment (Vercel / Netlify):**
-  * Framework: Vite React.
-  * Build Command: `npm run build`
-  * Output Directory: `dist`
-  * Environment Variables: `VITE_API_BASE_URL` pointing to the deployed backend URL.
+### Deployment Configuration
+
+| Component | Platform | Configuration |
+|---|---|---|
+| Backend | Render | Python / FastAPI |
+| Frontend | Vercel | React + Vite |
+| Deployment Branch | GitHub | `staging` |
+| Backend Root Directory | Render | `backend` |
+| Frontend Root Directory | Vercel | `frontend` |
+
+### Backend Deployment (Render)
+
+- **Root Directory:** `backend`
+- **Build Command:** `pip install -r requirements.txt`
+- **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Environment:** Production
+
+Configure the required backend environment variables in Render:
+
+- `ENVIRONMENT=production`
+- `FRONTEND_URL` — the deployed Vercel frontend origin
+- `DEFAULT_LLM_PROVIDER` — the configured LLM provider
+- `GROQ_API_KEY` — if using Groq
+- `GEMINI_API_KEY` — if using Gemini
+- `TAVILY_API_KEY` — required for live market research
+
+Store API keys securely in the hosting platform's environment settings. Never commit actual secrets to GitHub.
+
+### Frontend Deployment (Vercel)
+
+- **Root Directory:** `frontend`
+- **Framework:** Vite
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **Environment Variable:** `VITE_API_BASE_URL`
+
+Set `VITE_API_BASE_URL` to the deployed backend API base URL, including the `/api/v1` prefix.
+
+### Deployment Status
+
+| Item | Status |
+|---|---|
+| Staging deployment documentation | Prepared |
+| Backend deployment | Pending |
+| Frontend deployment | Pending |
+| Production environment configuration | Pending |
+| End-to-end staging verification | Pending |
+
+**Deployment URLs:** To be added after successful deployment and verification.
+
+### Post-Deployment Verification
+
+After deployment, verify:
+
+1. The frontend loads successfully.
+2. The backend Swagger documentation is accessible at `/docs`.
+3. The backend health endpoint `/api/v1/health/` responds successfully.
+4. Frontend-to-backend API communication works without CORS errors.
+5. Idea submission and live Tavily search return valid results.
+
+For detailed deployment instructions, refer to [`docs/staging-deployment.md`](docs/staging-deployment.md).
+
 
 ---
 
