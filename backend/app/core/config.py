@@ -79,7 +79,7 @@ class Settings(BaseSettings):
     def get_cors_origins(self) -> list[str]:
         """
         Builds the list of allowed CORS origins including the configured
-        FRONTEND_URL and standard local development ports.
+        FRONTEND_URL, all Vercel deployments, and standard local development ports.
         """
         origins = {
             self.FRONTEND_URL.rstrip("/"),
@@ -87,8 +87,9 @@ class Settings(BaseSettings):
             "http://127.0.0.1:5173",
             "http://localhost:3000",
             "http://127.0.0.1:3000",
+            "https://ai-startup-idea-validator-zeta.vercel.app",
         }
-        return list(origins)
+        return [o for o in origins if o]
 
 
 # Singleton settings instance

@@ -37,6 +37,7 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting {settings.APP_NAME}")
     logger.info(f"Environment: {settings.ENVIRONMENT} | Port: {settings.PORT}")
     logger.info(f"API Docs available at: http://localhost:{settings.PORT}/docs")
+    logger.info(f"CORS Origins: {settings.get_cors_origins()}")
     logger.info("=" * 60)
 
     yield  # Application processes requests during this block
@@ -61,11 +62,12 @@ def create_application() -> FastAPI:
         openapi_url="/openapi.json",
         lifespan=lifespan,
     )
-
     # Cross-Origin Resource Sharing (CORS) Middleware
+    # Allow configured origins, localhost, and all vercel.app preview/production domains
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.get_cors_origins(),
+        allow_origin_regex=r"https://.*\.vercel\.app",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -75,6 +77,12 @@ def create_application() -> FastAPI:
     app.include_router(health_router, prefix=settings.API_PREFIX)
     app.include_router(idea_router, prefix=settings.API_PREFIX)
     app.include_router(search_router, prefix=settings.API_PREFIX)
+
+    # Universal Route Aliases without /api/v1 prefix for direct client requests
+    # Guarantees that /idea/validate, /health, /search/market succeed alongside /api/v1/...
+    app.include_router(health_router)
+    app.include_router(idea_router)
+    app.include_router(search_router)
 
     # Standardized Exception Handling for Clean JSON Error Envelopes
     @app.exception_handler(HTTPException)
