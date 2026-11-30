@@ -49,8 +49,11 @@ class SearchAgent:
         """
         clean_problem = problem_or_solution.strip()[:100]
 
+        # Use problem/solution keywords rather than self-referential placeholder name
+        comp_query = f"top {industry} {clean_problem} competitors existing platforms alternatives".strip()
+
         queries = [
-            f"{startup_name} {industry} competitors existing products alternative solutions".strip(),
+            comp_query,
             f"{industry} market size growth trends industry forecast".strip(),
             f"{industry} {clean_problem} customer pain points market demand".strip(),
         ]

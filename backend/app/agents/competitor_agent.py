@@ -96,9 +96,9 @@ class CompetitorAgent:
                     "score": snippet.get("score", 0.0),
                 })
 
-        # Keep top 6 most relevant evidence items to preserve token budget
+        # Keep top 8 most relevant evidence items to preserve token budget while maximizing coverage
         if evidence:
-            evidence = sorted(evidence, key=lambda x: x.get("score", 0.0), reverse=True)[:6]
+            evidence = sorted(evidence, key=lambda x: x.get("score", 0.0), reverse=True)[:8]
 
         if not evidence:
             logger.warning(
@@ -107,7 +107,7 @@ class CompetitorAgent:
 
         system_prompt = COMPETITOR_ANALYSIS_PROMPT
 
-        user_prompt = f"""Analyze the competitive landscape for this startup.
+        user_prompt = f"""Analyze the competitive landscape for this startup using the provided search evidence.
 
 STARTUP INFORMATION:
 {json.dumps(extracted_idea, indent=2, ensure_ascii=False)}
@@ -115,9 +115,16 @@ STARTUP INFORMATION:
 TAVILY SEARCH EVIDENCE:
 {json.dumps(evidence, indent=2, ensure_ascii=False)}
 
-Identify relevant direct and indirect competitors and compare them.
-Ensure every competitor-specific claim, feature, and pricing detail is supported by the evidence.
-If pricing is not stated in the sources, write 'Not available in sources'.
+INSTRUCTIONS:
+1. Examine all search evidence to identify REAL existing companies and products.
+2. Cross-reference competitors, filter out noise or irrelevant articles, and extract:
+   - Real company/product name
+   - Specific offering and target market
+   - Verified strengths and weaknesses from evidence
+   - Pricing if mentioned (or 'Not available in sources')
+   - Source URL or domain
+3. Uncover market gaps and formulate strategic recommendations.
+4. NEVER invent or fabricate fictional companies. Only use companies verified in the search evidence.
 """
 
         result = self.llm_service.generate_structured_json_sync(
@@ -138,6 +145,14 @@ If pricing is not stated in the sources, write 'Not available in sources'.
         if not isinstance(indirect_competitors, list):
             indirect_competitors = []
 
+        competitors_list = result.get("competitors") or []
+        if not isinstance(competitors_list, list):
+            competitors_list = []
+
+        # If competitors list is populated but direct_competitors is empty, populate direct_competitors
+        if not direct_competitors and competitors_list:
+            direct_competitors = competitors_list
+
         strengths = result.get("strengths") or []
         if isinstance(strengths, str):
             strengths = [strengths]
@@ -149,6 +164,11 @@ If pricing is not stated in the sources, write 'Not available in sources'.
         market_gaps = result.get("market_gaps") or []
         if isinstance(market_gaps, str):
             market_gaps = [market_gaps]
+        elif not market_gaps and result.get("market_gap"):
+            market_gaps = [str(result["market_gap"])]
+
+        market_gap = result.get("market_gap") or (market_gaps[0] if market_gaps else "")
+        recommendation = result.get("recommendation") or ""
 
         risks = result.get("risks") or result.get("competitive_risks") or []
         if isinstance(risks, str):
@@ -174,9 +194,12 @@ If pricing is not stated in the sources, write 'Not available in sources'.
         standardized_output = {
             "direct_competitors": direct_competitors,
             "indirect_competitors": indirect_competitors,
+            "competitors": competitors_list or direct_competitors,
             "strengths": strengths,
             "weaknesses": weaknesses,
             "market_gaps": market_gaps,
+            "market_gap": market_gap,
+            "recommendation": recommendation,
             "risks": risks,
             "unique_opportunities": unique_opportunities,
             "comparison_summary": comparison_summary,
