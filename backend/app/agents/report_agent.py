@@ -47,22 +47,29 @@ class ReportAgent:
 
         logger.info(f"[ReportAgent] Compiling 16-section consulting report for '{name}'")
 
-        # Ground competitors from search snippets if found
+        # Ground competitors from competitor_agent data or search snippets
         raw_competitors = []
-        if competitor_data and competitor_data.get("competitors"):
-            raw_competitors = competitor_data["competitors"]
-        elif search_snippets:
+        if competitor_data:
+            # Check direct_competitors (which might be dicts or strings)
+            direct_comps = competitor_data.get("direct_competitors") or competitor_data.get("competitors") or []
+            for comp in direct_comps:
+                if isinstance(comp, dict) and comp.get("name"):
+                    raw_competitors.append(comp)
+                elif isinstance(comp, str) and comp.strip():
+                    raw_competitors.append({"name": comp.strip()})
+
+        if not raw_competitors and search_snippets:
             for snippet in search_snippets[:3]:
                 stitle = snippet.get("title", "")
                 if ":" in stitle:
                     candidate = stitle.split(":")[0].strip()
                     if 3 < len(candidate) < 40 and not any(w in candidate.lower() for w in ["market", "overview", "trend", "report"]):
-                        raw_competitors.append(candidate)
+                        raw_competitors.append({"name": candidate})
+
         if not raw_competitors:
             raw_competitors = [
-                f"Legacy {industry} Incumbents (High license cost, complex onboarding)",
-                "Horizontal AI Assistants (Lack dedicated domain workflows)",
-                "Fragmented In-house Manual Tools (Current default status quo)",
+                {"name": f"Legacy {industry} Incumbents", "vulnerability": "High licensing fees and rigid legacy architecture"},
+                {"name": "Horizontal AI Assistants", "vulnerability": "Lack of specialized, vertical-specific workflows"},
             ]
 
         # Defensive moats
@@ -170,17 +177,43 @@ class ReportAgent:
         }
 
         # Competitor analysis dict
+        direct_list = []
+        for c in raw_competitors:
+            if isinstance(c, dict):
+                weaknesses_list = c.get("weaknesses")
+                source_urls_list = c.get("source_urls")
+                vuln = c.get("vulnerability") or (weaknesses_list[0] if isinstance(weaknesses_list, list) and len(weaknesses_list) > 0 else "Limited vertical depth")
+                source_str = c.get("source") or (source_urls_list[0] if isinstance(source_urls_list, list) and len(source_urls_list) > 0 else "")
+                direct_list.append({
+                    "name": c.get("name", "Competitor"),
+                    "vulnerability": vuln,
+                    "strengths": c.get("strengths", []),
+                    "pricing": c.get("pricing", "Not available in sources"),
+                    "source": source_str,
+                })
+            elif isinstance(c, str):
+                direct_list.append({"name": c, "vulnerability": "Legacy architectural limitations"})
+
+        risks_list = competitor_data.get("risks") if competitor_data else None
+        first_risk = risks_list[0] if isinstance(risks_list, list) and len(risks_list) > 0 else None
+
         competitor_analysis_dict = {
-            "direct_competitors": [
-                {"name": raw_competitors[0] if len(raw_competitors) > 0 else "Incumbent Vendor Alpha", "vulnerability": "High licensing fees and rigid legacy architecture"},
-                {"name": raw_competitors[1] if len(raw_competitors) > 1 else "Challenger Startup Beta", "vulnerability": "Fragmented feature set and limited specialized depth"},
-            ],
-            "indirect_competitors": [
-                raw_competitors[2] if len(raw_competitors) > 2 else "In-house spreadsheets and informal manual workflows",
-                "Generic horizontal AI platforms without domain customization",
-            ],
+            "direct_competitors": direct_list,
+            "indirect_competitors": (
+                competitor_data.get("indirect_competitors")
+                if competitor_data and competitor_data.get("indirect_competitors")
+                else [
+                    "In-house spreadsheets and informal manual workflows",
+                    "Generic horizontal AI platforms without domain customization",
+                ]
+            ),
             "defensive_moats": moats,
-            "competitive_risk": "Moderate: Incumbents have capital reserves but iterate slowly due to legacy commitments.",
+            "competitive_risk": (
+                first_risk
+                or "Moderate: Incumbents have capital reserves but iterate slowly due to legacy commitments."
+            ),
+            "market_gap": (competitor_data or {}).get("market_gap", ""),
+            "recommendation": (competitor_data or {}).get("recommendation", ""),
         }
 
         # 16 Required Sections:
@@ -261,7 +294,7 @@ class ReportAgent:
             "status": "completed",
             "problem_solution_fit": proposed_solution,
             "market_potential": market_analysis_dict,
-            "competitors": raw_competitors,
+            "competitors": [c.get("name") if isinstance(c, dict) else str(c) for c in raw_competitors],
             "swot": s_data,
             "business_risks": risks,
             "growth_opportunities": opportunities,
