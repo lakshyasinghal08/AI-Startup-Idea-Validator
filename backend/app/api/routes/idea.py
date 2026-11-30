@@ -96,7 +96,22 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         )
 
     # Overlay with explicit user fields if provided
-    startup_name = payload.title if payload.title and payload.title != "Startup Idea" else extracted.get("startup_name", "Startup Venture")
+    # Prioritize concise extracted startup_name if payload.title was defaulted from raw idea
+    extracted_name = extracted.get("startup_name", "").strip()
+    if payload.title and payload.title not in ("Startup Idea", ""):
+        # Check if payload.title is just a long truncated idea text
+        raw_prefix = raw_idea.split(".")[0].strip()[:60]
+        if payload.title == raw_prefix and extracted_name and extracted_name != "Startup Venture":
+            startup_name = extracted_name
+        else:
+            startup_name = payload.title
+    else:
+        startup_name = extracted_name or "Startup Venture"
+
+    # Ensure startup_name is never truncated mid-word or awkwardly long
+    if len(startup_name) > 60 and extracted_name:
+        startup_name = extracted_name
+
     industry = payload.target_market if payload.target_market and payload.target_market != "Technology & Services" else extracted.get("industry", "Technology & Services")
     problem = payload.problem_statement or extracted.get("problem_statement", "Fragmented workflows and lack of specialized automation.")
     solution = payload.solution or extracted.get("proposed_solution", "Intelligent platform automating workflow execution.")

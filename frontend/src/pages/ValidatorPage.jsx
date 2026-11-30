@@ -285,28 +285,28 @@ export const ValidatorPage = () => {
 
               {/* Sizing Metrics */}
               {report.market_analysis && (report.market_analysis.tam || report.market_potential?.tam) && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
-                    <p className="text-xs font-semibold text-slate-500 uppercase">TAM</p>
-                    <p className="text-base font-bold text-slate-900 mt-0.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-center flex flex-col justify-between">
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Addressable Market (TAM)</p>
+                    <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 leading-snug">
                       {report.market_analysis?.tam || report.market_potential?.tam || '$12.8B'}
                     </p>
                   </div>
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
-                    <p className="text-xs font-semibold text-slate-500 uppercase">SAM</p>
-                    <p className="text-base font-bold text-slate-900 mt-0.5">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-center flex flex-col justify-between">
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Serviceable Available Market (SAM)</p>
+                    <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 leading-snug">
                       {report.market_analysis?.sam || report.market_potential?.sam || '$2.6B'}
                     </p>
                   </div>
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
-                    <p className="text-xs font-semibold text-slate-500 uppercase">SOM</p>
-                    <p className="text-base font-bold text-blue-600 mt-0.5">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-center flex flex-col justify-between">
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Serviceable Obtainable Market (SOM)</p>
+                    <p className="text-sm sm:text-base font-bold text-blue-600 mt-1 leading-snug">
                       {report.market_analysis?.som || report.market_potential?.som || '$185M'}
                     </p>
                   </div>
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
-                    <p className="text-xs font-semibold text-slate-500 uppercase">CAGR</p>
-                    <p className="text-base font-bold text-emerald-600 mt-0.5">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-center flex flex-col justify-between">
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Growth Rate (CAGR)</p>
+                    <p className="text-sm sm:text-base font-bold text-emerald-600 mt-1 leading-snug">
                       {report.market_analysis?.cagr || report.market_potential?.cagr || '14.2%'}
                     </p>
                   </div>
@@ -332,39 +332,135 @@ export const ValidatorPage = () => {
           </Card>
 
           {/* 10. Competitor Analysis */}
-          <Card title="Competitor Analysis" subtitle="Competitive landscape and defensible moats">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2">
-                <p className="text-xs font-semibold text-slate-700 uppercase">Direct & Indirect Competitors</p>
-                <ul className="text-xs sm:text-sm text-slate-700 space-y-2">
-                  {report.competitor_analysis?.direct_competitors ? (
-                    report.competitor_analysis.direct_competitors.map((c, idx) => (
-                      <li key={idx} className="border-b border-slate-200 pb-1.5 last:border-0 last:pb-0">
-                        <span className="font-semibold text-slate-900">{typeof c === 'string' ? c : c.name}</span>
-                        {typeof c === 'object' && c.vulnerability && (
-                          <span className="block text-xs text-slate-500 mt-0.5">Vulnerability: {c.vulnerability}</span>
-                        )}
-                      </li>
-                    ))
-                  ) : Array.isArray(report.competitors) && report.competitors.length > 0 ? (
-                    report.competitors.map((comp, idx) => <li key={idx} className="list-disc pl-4">{comp}</li>)
+          <Card title="Competitor Analysis" subtitle="Competitive landscape, detailed player profiles & defensible moats">
+            <div className="space-y-6">
+              {/* Detailed Competitors Grid */}
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Direct Market Competitors
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {report.competitor_analysis?.direct_competitors && report.competitor_analysis.direct_competitors.length > 0 ? (
+                    report.competitor_analysis.direct_competitors.map((c, idx) => {
+                      const isObj = typeof c === 'object' && c !== null;
+                      const name = isObj ? c.name : c;
+                      const offering = isObj ? c.offering : null;
+                      const targetMarket = isObj ? c.target_market : null;
+                      const marketPosition = isObj ? c.market_position : null;
+                      const pricing = isObj ? c.pricing : null;
+                      const source = isObj ? c.source : null;
+                      const strengths = isObj && Array.isArray(c.strengths) ? c.strengths : [];
+                      const weaknesses = isObj && Array.isArray(c.weaknesses) ? c.weaknesses : (c.vulnerability ? [c.vulnerability] : []);
+
+                      return (
+                        <div key={idx} className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2.5 flex flex-col justify-between">
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="text-sm font-bold text-slate-900">{name}</h4>
+                              {marketPosition && (
+                                <span className="inline-block text-[11px] font-medium bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-100 flex-shrink-0">
+                                  {marketPosition}
+                                </span>
+                              )}
+                            </div>
+
+                            {offering && (
+                              <p className="text-xs text-slate-700 leading-relaxed">
+                                <span className="font-semibold text-slate-800">Offering:</span> {offering}
+                              </p>
+                            )}
+
+                            {targetMarket && (
+                              <p className="text-xs text-slate-600 leading-relaxed">
+                                <span className="font-semibold text-slate-700">Target:</span> {targetMarket}
+                              </p>
+                            )}
+
+                            {pricing && (
+                              <p className="text-xs text-slate-600">
+                                <span className="font-semibold text-slate-700">Pricing:</span> {pricing}
+                              </p>
+                            )}
+
+                            {strengths.length > 0 && (
+                              <div className="text-xs space-y-1 pt-1">
+                                <span className="font-semibold text-emerald-800">Key Strengths:</span>
+                                <ul className="list-disc pl-4 space-y-0.5 text-emerald-900 text-[11px]">
+                                  {strengths.map((strItem, sIdx) => (
+                                    <li key={sIdx}>{strItem}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            {weaknesses.length > 0 && (
+                              <div className="text-xs space-y-1 pt-0.5">
+                                <span className="font-semibold text-amber-800">Key Weaknesses:</span>
+                                <ul className="list-disc pl-4 space-y-0.5 text-amber-900 text-[11px]">
+                                  {weaknesses.map((wItem, wIdx) => (
+                                    <li key={wIdx}>{wItem}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+
+                          {source && (
+                            <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+                              <span>Source:</span>
+                              {source.startsWith('http') ? (
+                                <a
+                                  href={source}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-blue-600 hover:text-blue-800 underline truncate max-w-[200px] flex items-center gap-1"
+                                >
+                                  {source.replace(/^https?:\/\//, '').split('/')[0]}
+                                  <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                                </a>
+                              ) : (
+                                <span className="font-mono text-slate-600">{source}</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
                   ) : (
-                    <li>Legacy industry incumbents</li>
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-xs text-slate-500">
+                      No direct competitors reported in current market search.
+                    </div>
                   )}
-                </ul>
+                </div>
               </div>
 
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2">
-                <p className="text-xs font-semibold text-slate-700 uppercase">Defensive Moats</p>
-                <ul className="text-xs sm:text-sm text-slate-700 space-y-1.5 list-disc pl-4">
-                  {(report.competitor_analysis?.defensive_moats || [
-                    'Proprietary feedback loops and domain telemetry compounding accuracy.',
-                    'High switching barriers generated by user history and saved workflows.',
-                    'Significantly accelerated time-to-value compared to legacy vendors.',
-                  ]).map((moat, idx) => (
-                    <li key={idx}>{moat}</li>
-                  ))}
-                </ul>
+              {/* Market Gaps & Strategic Moats */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2">
+                  <p className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                    Unaddressed Market Gap
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
+                    {report.competitor_analysis?.market_gap ||
+                      (report.competitor_analysis?.market_gaps && report.competitor_analysis.market_gaps[0]) ||
+                      'Significant white-space exists for automated, vertical-specific workflows delivering faster time-to-value.'}
+                  </p>
+                </div>
+
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2">
+                  <p className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                    Defensive Moats & Defensibility
+                  </p>
+                  <ul className="text-xs sm:text-sm text-slate-700 space-y-1.5 list-disc pl-4">
+                    {(report.competitor_analysis?.defensive_moats || [
+                      'Proprietary feedback loops and domain telemetry compounding accuracy.',
+                      'High switching barriers generated by user history and saved workflows.',
+                      'Significantly accelerated time-to-value compared to legacy vendors.',
+                    ]).map((moat, idx) => (
+                      <li key={idx}>{moat}</li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
           </Card>

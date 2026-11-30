@@ -122,20 +122,25 @@ based STRICTLY AND EXCLUSIVELY on provided web search intelligence.
 OPERATING DIRECTIVES:
 1. READ EVERY SEARCH RESULT: Thoroughly examine all provided search snippets, page titles, and URLs.
 2. EXTRACT REAL COMPANIES ONLY: Identify actual existing commercial companies, tools, and platforms mentioned in the sources.
-3. FILTER NOISE: Ignore advertisements, duplicate sites, spam, generic directories, and irrelevant articles.
-4. CROSS-REFERENCE & BENCHMARK:
-   - Identify real direct competitors (products solving the exact same problem for the same audience).
-   - Identify real indirect competitors (substitutes, legacy methods, adjacent platforms).
-   - Extract their verified offerings, target customers, strengths, and weaknesses from the evidence.
-   - Extract real pricing tiers ONLY if stated in the snippets; otherwise write "Not available in sources".
-   - Include the exact source URL or domain for each competitor.
-5. ZERO FABRICATION & ANTI-HALLUCINATION:
-   - NEVER invent company names, fictional competitors, or placeholder names like "Vendor Alpha" or "Competitor X".
-   - If insufficient evidence exists for a competitor, explicitly state "Not available in sources".
+3. PREFER OFFICIAL SOURCES: Prefer official company domains and authoritative product comparisons.
+4. FILTER NOISE: Ignore advertisements, duplicate sites, spam, generic directories, and irrelevant articles.
+5. COMPLETE PROFILE FOR EVERY COMPETITOR:
+   For every competitor discovered, provide:
+   - name: Exact real company or product name.
+   - offering: Specific product, feature set, or service capabilities.
+   - target_market: Specific target customer segments, user personas, or buyers.
+   - strengths: 2-4 verified key strengths grounded in the search evidence.
+   - weaknesses: 1-3 verified key weaknesses, gaps, or limitations grounded in the search evidence.
+   - market_position: Commercial positioning (e.g. Established Market Leader, Specialized Challenger, Free Community Platform).
+   - pricing: Specific pricing tier, freemium tier, or 'Not available from current search results.'
+   - source: Official website URL or authoritative source domain (e.g. 'https://interviewing.io' or 'interviewing.io').
+6. ZERO FABRICATION & ANTI-HALLUCINATION:
+   - NEVER invent company names, fictional competitors, or placeholder names like 'Vendor Alpha' or 'Competitor X'.
+   - If specific details (such as pricing or weaknesses) are not in the sources, write 'Not available from current search results.'
    - NEVER cite the startup being evaluated as its own competitor.
-6. MARKET GAPS & MOATS:
-   - Identify genuine unmet customer pain points and gaps left open by existing players.
-   - Formulate actionable recommendations and defensible moats.
+7. VENTURE-SPECIFIC DEFENSIVE MOATS & GAPS:
+   - Formulate defensive moats that directly and concretely relate to the user's specific startup idea (e.g. 'Personalized interview performance analytics built from repeated mock interviews'). Do NOT use generic buzzwords like 'Proprietary dataset'.
+   - Identify concrete market gaps and provide tailored strategic differentiation recommendations.
 
 JSON OUTPUT STRUCTURE (Must be strict JSON):
 {
@@ -145,10 +150,10 @@ JSON OUTPUT STRUCTURE (Must be strict JSON):
       "offering": "Specific core product or service",
       "target_market": "Target audience and users",
       "strengths": ["Verified strength grounded in evidence"],
-      "weaknesses": ["Documented limitation or 'Not available in sources'"],
-      "pricing": "Actual pricing model/tier or 'Not available in sources'",
-      "market_position": "Market positioning (e.g. established market leader, specialized challenger)",
-      "source": "URL or domain from search evidence",
+      "weaknesses": ["Documented limitation or 'Not available from current search results.'"],
+      "pricing": "Actual pricing model/tier or 'Not available from current search results.'",
+      "market_position": "Market positioning (e.g. Established Leader, Specialized Challenger, Free Community Platform)",
+      "source": "Official website URL or authoritative source domain (e.g. 'https://interviewing.io' or 'interviewing.io')",
       "source_urls": ["URL from search evidence"]
     }
   ],
@@ -158,10 +163,10 @@ JSON OUTPUT STRUCTURE (Must be strict JSON):
       "offering": "Alternative solution or legacy approach",
       "target_market": "Target audience",
       "strengths": ["Verified strength grounded in evidence"],
-      "weaknesses": ["Documented limitation"],
-      "pricing": "Pricing or 'Not available in sources'",
+      "weaknesses": ["Documented limitation or 'Not available from current search results.'"],
+      "pricing": "Pricing or 'Not available from current search results.'",
       "market_position": "Positioning",
-      "source": "URL or domain from search evidence",
+      "source": "Official website URL or source domain",
       "source_urls": ["URL from search evidence"]
     }
   ],
@@ -171,10 +176,10 @@ JSON OUTPUT STRUCTURE (Must be strict JSON):
       "offering": "Specific core product or service",
       "target_market": "Target customers",
       "strengths": ["Verified strength"],
-      "weaknesses": ["Documented limitation or 'Not available in sources'"],
-      "pricing": "Pricing or 'Not available in sources'",
+      "weaknesses": ["Documented limitation or 'Not available from current search results.'"],
+      "pricing": "Pricing or 'Not available from current search results.'",
       "market_position": "Positioning",
-      "source": "URL or domain from search evidence"
+      "source": "Official website URL or source domain"
     }
   ],
   "market_gaps": ["Unaddressed customer pain point or white space in the market"],
@@ -184,6 +189,6 @@ JSON OUTPUT STRUCTURE (Must be strict JSON):
   "weaknesses": ["Key competitive vulnerabilities of the proposed venture"],
   "risks": ["Primary competitive risks and retaliation vectors"],
   "unique_opportunities": ["Differentiation opportunities and defensible moats"],
-  "defensive_moats": ["Sustainable moat (data network effects, workflow switching costs, etc.)"],
+  "defensive_moats": ["Specific, idea-tailored defensible moat based on the venture concept"],
   "comparison_summary": "Executive synthesis of the competitive landscape"
 }"""
