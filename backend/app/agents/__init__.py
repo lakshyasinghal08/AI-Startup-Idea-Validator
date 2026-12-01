@@ -13,6 +13,12 @@ Contains specialized AI agents for multi-agent market validation:
 from app.agents.competitor_agent import CompetitorAgent
 from app.agents.idea_agent import IdeaAgent
 from app.agents.market_agent import MarketAgent
+from app.agents.orchestrator import (
+    OrchestrationError,
+    PipelineContext,
+    ValidationOrchestrator,
+    orchestrator,
+)
 from app.agents.report_agent import ReportAgent
 from app.agents.search_agent import SearchAgent
 from app.agents.swot_agent import SWOTAgent
@@ -21,7 +27,11 @@ __all__ = [
     "CompetitorAgent",
     "IdeaAgent",
     "MarketAgent",
+    "OrchestrationError",
+    "PipelineContext",
     "ReportAgent",
     "SWOTAgent",
     "SearchAgent",
+    "ValidationOrchestrator",
+    "orchestrator",
 ]

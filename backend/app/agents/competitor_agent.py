@@ -34,9 +34,11 @@ class CompetitorAgent:
         self,
         extracted_idea: dict[str, Any],
         search_snippets: list[dict[str, Any]] | dict[str, Any] | None = None,
+        market_data: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """
-        Analyze competitors using startup information and Tavily evidence.
+        Analyze competitors using startup information, Tavily evidence,
+        and optional upstream MarketAgent findings.
         """
         # Validate startup idea
         if not isinstance(extracted_idea, dict):
@@ -107,11 +109,25 @@ class CompetitorAgent:
 
         system_prompt = COMPETITOR_ANALYSIS_PROMPT
 
+        market_context_block = ""
+        if isinstance(market_data, dict) and market_data:
+            market_summary = {
+                "industry": market_data.get("industry", industry),
+                "market_size": market_data.get("market_size", ""),
+                "growth_rate": market_data.get("growth_rate") or market_data.get("cagr", ""),
+                "trends": market_data.get("trends", [])[:5],
+                "opportunities": market_data.get("opportunities", [])[:5],
+            }
+            market_context_block = (
+                "\nMARKET ANALYSIS CONTEXT:\n"
+                f"{json.dumps(market_summary, indent=2, ensure_ascii=False)}\n"
+            )
+
         user_prompt = f"""Analyze the competitive landscape for this startup using the provided search evidence.
 
 STARTUP INFORMATION:
 {json.dumps(extracted_idea, indent=2, ensure_ascii=False)}
-
+{market_context_block}
 TAVILY SEARCH EVIDENCE:
 {json.dumps(evidence, indent=2, ensure_ascii=False)}
 

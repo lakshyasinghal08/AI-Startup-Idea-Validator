@@ -124,6 +124,8 @@ class MarketAgent:
             "solution": solution,
             "target_audience": target_users,
         }
+        if extracted_idea.get("original_idea"):
+            startup_context["original_idea"] = str(extracted_idea["original_idea"])
 
         user_prompt = f"""Analyze the market opportunity and customer segmentation for this startup using the supplied information and search evidence.
 
