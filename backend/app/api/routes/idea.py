@@ -23,6 +23,7 @@ if _backend_dir not in sys.path:
 from app.agents.competitor_agent import competitor_agent
 from app.agents.idea_agent import idea_agent
 from app.agents.market_agent import market_agent
+from app.agents.orchestrator import OrchestrationError, ValidationOrchestrator
 from app.agents.report_agent import report_agent
 from app.agents.search_agent import search_agent
 from app.agents.swot_agent import swot_agent
@@ -34,12 +35,20 @@ from app.schemas.idea_schema import (
     ValidationScores,
 )
 from app.schemas.response_schema import ApiResponse
-from app.services.llm_service import LLMConfigurationError, llm_service
-from app.services.tavily_service import TavilyConfigurationError
+from app.services.llm_service import llm_service
 from app.utils.helpers import generate_short_id
 from fastapi import APIRouter, HTTPException, status
 
 router = APIRouter(prefix="/idea", tags=["Idea Validation"])
+
+# Route-level orchestrator bound to shared agent singletons for Milestone 2 sequencing
+# and transparent testability.
+pipeline_orchestrator = ValidationOrchestrator(
+    idea_agent_instance=idea_agent,
+    search_agent_instance=search_agent,
+    market_agent_instance=market_agent,
+    competitor_agent_instance=competitor_agent,
+)
 
 
 @router.post(
@@ -80,99 +89,50 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
 
     generated_id = generate_short_id()
 
-    # Step 1: LLM Idea Extraction
-    try:
-        extracted = idea_agent.extract_idea(raw_idea)
-    except LLMConfigurationError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
-        )
-    except Exception as e:  # noqa: BLE001
-        logger.error(f"[IdeaRoute] IdeaAgent extraction error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"LLM idea extraction failed: {e!s}",
-        )
-
-    # Overlay with explicit user fields if provided
-    # Prioritize concise extracted startup_name if payload.title was defaulted from raw idea
-    extracted_name = extracted.get("startup_name", "").strip()
-    if payload.title and payload.title not in ("Startup Idea", ""):
-        # Check if payload.title is just a long truncated idea text
-        raw_prefix = raw_idea.split(".")[0].strip()[:60]
-        if payload.title == raw_prefix and extracted_name and extracted_name != "Startup Venture":
-            startup_name = extracted_name
-        else:
-            startup_name = payload.title
-    else:
-        startup_name = extracted_name or "Startup Venture"
-
-    # Ensure startup_name is never truncated mid-word or awkwardly long
-    if len(startup_name) > 60 and extracted_name:
-        startup_name = extracted_name
-
-    industry = payload.target_market if payload.target_market and payload.target_market != "Technology & Services" else extracted.get("industry", "Technology & Services")
-    problem = payload.problem_statement or extracted.get("problem_statement", "Fragmented workflows and lack of specialized automation.")
-    solution = payload.solution or extracted.get("proposed_solution", "Intelligent platform automating workflow execution.")
-    target_customers = payload.target_audience or extracted.get("target_customers", "Target users and institutional teams")
-    business_model = payload.monetization_model or extracted.get("business_model", "Freemium Subscription (SaaS)")
-    value_proposition = extracted.get("value_proposition", "Automated, scalable intelligence for higher productivity.")
-
-    consolidated_idea = {
-        "startup_name": startup_name,
-        "industry": industry,
-        "problem_statement": problem,
-        "proposed_solution": solution,
-        "target_customers": target_customers,
-        "business_model": business_model,
-        "value_proposition": value_proposition,
+    user_overrides = {
+        "title": payload.title,
+        "target_market": payload.target_market,
+        "problem_statement": payload.problem_statement,
+        "solution": payload.solution,
+        "target_audience": payload.target_audience,
+        "monetization_model": payload.monetization_model,
     }
 
-    # Step 2: Tavily Search Agent
+    # Execute Milestone 2 sequential multi-agent pipeline through the Orchestrator:
+    # Idea Agent -> Search Agent -> Market Agent -> Competitor Agent
     try:
-        search_snippets = search_agent.execute(startup_name, industry, problem)
-    except TavilyConfigurationError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="TAVILY_API_KEY not configured.",
+        orchestrated = pipeline_orchestrator.run(
+            raw_idea=raw_idea,
+            user_overrides=user_overrides,
         )
-    
-    except Exception as e:  # noqa: BLE001
-        logger.exception("[IdeaRoute] SearchAgent execution failed.")
+    except OrchestrationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Market search failed: {e!s}",
-        )
-
-    # Step 3: Market Analysis Agent
-    try:
-        market_data = market_agent.execute(consolidated_idea, search_snippets)
-    except Exception as e:
-        logger.exception("[IdeaRoute] MarketAgent execution error: %s", e)
+            status_code=exc.status_code,
+            detail=exc.detail,
+        ) from exc
+    except Exception as exc:
+        logger.error("[IdeaRoute] Unexpected orchestration failure: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Market analysis failed: {e!s}",
-        ) from e
+            detail="Multi-agent validation pipeline failed unexpectedly.",
+        ) from exc
 
-    # Step 4: Competitor Intelligence Agent
-    try:
-        competitor_data = competitor_agent.execute(consolidated_idea, search_snippets)
-    except Exception as e:
-        logger.exception("[IdeaRoute] CompetitorAgent execution error: %s", e)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Competitor analysis failed: {e!s}",
-        ) from e
+    consolidated_idea = orchestrated["idea_analysis"]
+    startup_name = consolidated_idea["startup_name"]
+    industry = consolidated_idea["industry"]
+    business_model = consolidated_idea["business_model"]
+    search_snippets = orchestrated["search_results"]
+    market_data = orchestrated["market_analysis"]
+    competitor_data = orchestrated["competitor_analysis"]
 
-    # Step 5: SWOT Analysis Agent
+    # Step 5: SWOT Analysis Agent (Existing downstream enrichment)
     try:
         swot_data = swot_agent.execute(consolidated_idea, market_data, competitor_data)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[IdeaRoute] SWOTAgent execution error: {e}. Using fallback.")
         swot_data = {}
 
-    # Step 6: Report Synthesis Agent (13 Sections)
+    # Step 6: Report Synthesis Agent (16 Sections)
     report_dict = report_agent.compile_report(
         extracted_idea=consolidated_idea,
         search_snippets=search_snippets,
