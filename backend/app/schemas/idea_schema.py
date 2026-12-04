@@ -114,7 +114,12 @@ class ValidationScores(BaseModel):
     """Quantitative scoring indices (0-100 scale)."""
     overall: float = Field(default=0.0, ge=0.0, le=100.0, description="Overall idea score")
     feasibility: float = Field(default=0.0, ge=0.0, le=100.0, description="Technical and business feasibility")
-    market_demand: float = Field(default=0.0, ge=0.0, le=100.0, description="Market demand and sizing potential")
+    market_demand: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=100.0,
+        description="Evidence-based market demand score, when a scoring method is available",
+    )
     uniqueness: float = Field(default=0.0, ge=0.0, le=100.0, description="Differentiation against existing solutions")
 
 

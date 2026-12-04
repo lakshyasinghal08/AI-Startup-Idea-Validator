@@ -565,7 +565,7 @@ export const ValidatorPage = () => {
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-center">
                 <p className="text-xs font-semibold text-slate-500 uppercase">Market Demand</p>
                 <p className="text-xl font-bold text-slate-900 mt-1">
-                  {report.scores?.market_demand || 82.0}
+                  {report.scores?.market_demand ?? 'Not available'}
                   <span className="text-xs text-slate-400 font-normal"> / 100</span>
                 </p>
               </div>

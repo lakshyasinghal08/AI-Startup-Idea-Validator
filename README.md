@@ -415,9 +415,9 @@ python -m pyright backend
 npm --prefix frontend run build
 ```
 
-### Test Coverage Highlights (22 Scenarios Passed)
+### Test Coverage Highlights (37 Backend Tests Passed)
 - **Competitor Agent (`test_competitor_agent.py`):** Asserts real competitor parsing, dictionary-wrapped search ingestion, type checking, and LLM context passing.
-- **Market Agent (`test_market_agent.py`):** Asserts standardized quantitative TAM/SAM/SOM extraction, malformed snippet handling, missing required field validation, and error propagation.
+- **Market Agent (`test_market_agent.py`):** Asserts evidence-verified TAM/SAM/SOM and CAGR extraction, customer segmentation, source URL validation, unavailable-data handling, and LLM error propagation.
 - **Health & API Routes (`test_health.py`):** Asserts `/health/` probes, dual route registration (`/api/v1` and root alias), single-input idea validation, report retrieval by ID, and strict HTTP 400 error responses on missing API keys.
 - **CI Automation:** Workflows in `.github/workflows/` execute the full test suite and Vite build on every pull request to `main` and `staging`.
 
@@ -443,28 +443,25 @@ npm --prefix frontend run build
     "id": "idea_e3f91a",
     "title": "InterviewAI",
     "status": "completed",
-    "overall_validation_score": 82.8,
+    "overall_validation_score": 83.2,
     "scores": {
-      "overall": 82.8,
+      "overall": 83.2,
       "feasibility": 85.0,
-      "market_demand": 82.0,
+      "market_demand": null,
       "uniqueness": 81.0
     },
     "industry": "EdTech & Career Tech",
     "business_model": "Freemium Subscription (SaaS)",
     "target_customers": "College students, recent graduates, and career switchers",
     "executive_summary": "InterviewAI demonstrates solid commercial viability by addressing acute interview anxiety and lack of affordable, personalized preparation through simulated multimodal AI coaching.",
-    "market_research": "Live web market intelligence indicates expanding demand for automated career readiness tools across higher education.",
+    "market_research": "Market demand evidence is unavailable in the supplied search snippets.",
     "market_analysis": {
-      "tam": "Broader U.S. EdTech market exceeds $96B (2026) projected to reach $240B by 2034.",
-      "sam": "$4.5B Career readiness and online skill assessment segment.",
-      "som": "$220M Initial beachhead targeting university student cohorts.",
-      "cagr": "14.2% CAGR",
-      "trends": [
-        "Rapid migration toward automated interview screening across employers.",
-        "Rising student demand for on-demand speech analytics.",
-        "University career centers partnering with specialized SaaS providers."
-      ]
+      "tam": "Quantitative sizing data not available in sources",
+      "sam": "Quantitative sizing data not available in sources",
+      "som": "Quantitative sizing data not available in sources",
+      "cagr": "CAGR not available in sources",
+      "trends": [],
+      "demand_drivers": "Not available in supplied market evidence"
     },
     "competitor_analysis": {
       "direct_competitors": [

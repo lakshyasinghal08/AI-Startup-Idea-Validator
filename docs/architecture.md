@@ -47,11 +47,15 @@ graph TB
         TavilyService --> TavilyAPI["Tavily AI Search Engine"]
     end
 
-    subgraph FutureScope ["Future Planned Features (Milestone 2+)"]
-        MarketAgent["Market Agent (TAM/SAM/SOM Sizing)"]
-        CompetitorAgent["Competitor Intelligence Agent"]
-        SWOTAgent["SWOT Analysis Agent"]
-        ReportAgent["16-Section Report Synthesis Agent"]
+    subgraph Milestone2Agents ["Milestone 2 Active Agents"]
+        SearchAgent --> MarketAgent["Market Agent (TAM/SAM/SOM Sizing)"]
+        SearchAgent --> CompetitorAgent["Competitor Intelligence Agent"]
+        MarketAgent --> SWOTAgent["SWOT Analysis Agent"]
+        CompetitorAgent --> SWOTAgent
+        SWOTAgent --> ReportAgent["16-Section Report Synthesis Agent"]
+    end
+
+    subgraph FutureScope ["Future Planned Features"]
         PostgreSQL["PostgreSQL Relational Database & ORM"]
     end
 ```
@@ -87,12 +91,12 @@ graph TB
 
 ---
 
-## 4. Future Planned Features (Milestone 2 and Beyond)
+## 4. Milestone 2 and Future Features
 
-The following capabilities are architected as modular extensions and will be activated in subsequent milestones:
+The Market, Competitor, SWOT, and Report Agents are active Milestone 2 components. Persistent storage remains planned.
 
 1. **Market Agent (`market_agent.py`)**:
-   * Algorithmic top-down and bottom-up estimation of TAM (Total Addressable Market), SAM (Serviceable Addressable Market), and SOM (Serviceable Obtainable Market), with CAGR compound projections.
+   * Evidence-grounded extraction of TAM, SAM, SOM, and growth metrics from supplied Tavily snippets. Unsupported quantitative values are reported as unavailable.
 2. **Competitor Agent (`competitor_agent.py`)**:
    * Automated mapping of direct and indirect industry incumbents, vulnerability analysis, and defensive moat evaluation.
 3. **SWOT Agent (`swot_agent.py`)**:

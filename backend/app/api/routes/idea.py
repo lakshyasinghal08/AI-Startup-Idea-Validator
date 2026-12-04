@@ -146,7 +146,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
     val_scores = ValidationScores(
         overall=scores_dict.get("overall", 82.0),
         feasibility=scores_dict.get("feasibility", 85.0),
-        market_demand=scores_dict.get("market_demand", 82.0),
+        market_demand=scores_dict.get("market_demand"),
         uniqueness=scores_dict.get("uniqueness", 81.0),
     )
 
@@ -224,7 +224,12 @@ def get_idea_validation(idea_id: str) -> ApiResponse[IdeaValidationResponse]:
             detail=f"Report with ID '{idea_id}' not found",
         )
 
-    val_scores = ValidationScores(overall=82.0, feasibility=85.0, market_demand=82.0, uniqueness=81.0)
+    val_scores = ValidationScores(
+        overall=82.0,
+        feasibility=85.0,
+        market_demand=None,
+        uniqueness=81.0,
+    )
     swot_obj = SWOTAnalysis(
         strengths=["Clear value proposition", "Favorable unit economics", "Lightweight tech stack"],
         weaknesses=["Early brand obscurity", "Initial customer acquisition friction", "Domain calibration requirements"],
