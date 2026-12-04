@@ -7,6 +7,7 @@ Purpose:
     covering all 16 required business validation sections.
 """
 
+import math
 import os
 import sys
 from typing import Any
@@ -25,6 +26,41 @@ class ReportAgent:
     Agent responsible for synthesizing multi-agent findings into a 16-section
     management consulting validation report.
     """
+
+    @staticmethod
+    def _format_market_findings(
+        values: Any,
+        name_key: str,
+    ) -> list[str]:
+        if not isinstance(values, list):
+            return []
+
+        findings = []
+        for value in values:
+            if not isinstance(value, dict):
+                continue
+            name = value.get(name_key)
+            explanation = value.get("explanation")
+            status = value.get("evidence_status")
+            if not isinstance(name, str) or not isinstance(explanation, str):
+                continue
+
+            if status == "evidence_backed":
+                source_url = value.get("source_url")
+                quote = value.get("supporting_evidence")
+                if not isinstance(source_url, str) or not isinstance(quote, str):
+                    continue
+                provenance = f"Evidence: {quote} Source: {source_url}"
+            elif status == "analytical_inference":
+                basis = value.get("inference_basis")
+                if not isinstance(basis, str) or not basis:
+                    continue
+                provenance = f"Analytical inference based on: {basis}"
+            else:
+                continue
+
+            findings.append(f"{name}: {explanation} [{provenance}]")
+        return findings
 
     def compile_report(
         self,
@@ -107,43 +143,27 @@ class ReportAgent:
             ],
         }
 
-        # Market Research qualitative synthesis grounded in search results
-        if search_snippets and len(search_snippets) > 0:
-            top_snippet = search_snippets[0].get("content", "").strip()
-            market_research = (
-                f"Live web market intelligence indicates accelerating activity in {industry}. "
-                f"Ground-truth market observation: \"{top_snippet[:220]}...\" "
-                f"Target customers ({customers}) are actively demonstrating dissatisfaction with fragmented legacy "
-                "approaches and demanding integrated, automated workflows that offer quantifiable time and cost savings."
-            )
-        else:
-            market_research = (
-                f"Qualitative market analysis reveals strong structural tailwinds across the {industry} landscape. "
-                f"Both enterprise and individual buyers within {customers} are demonstrating heightened willingness "
-                "to adopt specialized, intelligent tooling over generic horizontal software to streamline complex workflows."
-            )
-
-        # Market trends
-        market_trends = [
-            f"Rapid digitization and workflow automation migration across the {industry} vertical.",
-            "Strong customer preference for outcome-oriented tools over complex feature-heavy suites.",
-            "Demand for transparent benchmarking, real-time analytics, and quantifiable ROI metrics.",
-        ]
-
-        # Opportunities & Risks
-        opportunities = [
-            f"Beachhead expansion: Capitalize on initial {industry} beachhead via viral referral loops.",
-            "Enterprise cohort licensing: Expand into institutional accounts with multi-seat subscriptions.",
-            "Data network effects: Aggregate proprietary workflow telemetry to unlock predictive insights.",
-            "Ecosystem integrations: Partner with complementary software suites to accelerate distribution.",
-        ]
-
-        risks = [
-            "Customer Acquisition Friction: Escalating digital CAC without organic viral or content loops.",
-            "Incumbent Bundling: Legacy platforms releasing baseline automated features as free additions.",
-            "User Retention / Churn: Risk of drop-off once initial user milestones are achieved.",
-            "API & Infrastructure Dependency: Vulnerability to upstream provider rate limits or pricing adjustments.",
-        ]
+        demand_findings = self._format_market_findings(
+            (market_data or {}).get("demand_indicators"),
+            "indicator_name",
+        )
+        market_research = (
+            "Evidence-backed market demand indicators: " + "; ".join(demand_findings)
+            if demand_findings
+            else "Market demand evidence is unavailable in the supplied search snippets."
+        )
+        market_trends = self._format_market_findings(
+            (market_data or {}).get("trends"),
+            "trend_name",
+        )
+        opportunities = self._format_market_findings(
+            (market_data or {}).get("opportunities"),
+            "opportunity_name",
+        )
+        risks = self._format_market_findings(
+            (market_data or {}).get("challenges"),
+            "challenge_name",
+        )
 
         # Recommendations tailored to idea
         rec_list = []
@@ -161,25 +181,61 @@ class ReportAgent:
 
         # Scores
         feasibility = 85.0
-        market_demand = float(market_data.get("market_demand_score", 82.0)) if market_data else 82.0
+        market_demand_value = (market_data or {}).get("market_demand_score")
+        market_demand = (
+            float(market_demand_value)
+            if isinstance(market_demand_value, (int, float))
+            and not isinstance(market_demand_value, bool)
+            and math.isfinite(market_demand_value)
+            and 0 <= market_demand_value <= 100
+            else None
+        )
         uniqueness = 81.0
-        overall_score = round(feasibility * 0.35 + market_demand * 0.35 + uniqueness * 0.30, 1)
+        if market_demand is None:
+            overall_score = round(
+                (feasibility * 0.35 + uniqueness * 0.30) / 0.65,
+                1,
+            )
+        else:
+            overall_score = round(
+                feasibility * 0.35 + market_demand * 0.35 + uniqueness * 0.30,
+                1,
+            )
 
         # Build Market Analysis (Qualitative & Sizing)
-        tam = (market_data or {}).get("tam", "$12.8B Global Sector Size")
-        sam = (market_data or {}).get("sam", "$2.6B Addressable Regional Segment")
-        som = (market_data or {}).get("som", "$185M Realistic Beachhead (Years 1-3)")
-        cagr = (market_data or {}).get("cagr", "14.2% Compound Annual Growth")
+        tam = (market_data or {}).get(
+            "tam", "Quantitative sizing data not available in sources"
+        )
+        sam = (market_data or {}).get(
+            "sam", "Quantitative sizing data not available in sources"
+        )
+        som = (market_data or {}).get(
+            "som", "Quantitative sizing data not available in sources"
+        )
+        cagr = (market_data or {}).get("cagr", "CAGR not available in sources")
         market_analysis_dict = {
             "tam": tam,
             "sam": sam,
             "som": som,
             "cagr": cagr,
+            "market_size": (market_data or {}).get(
+                "market_size", "Quantitative sizing data not available in sources"
+            ),
+            "growth_rate": (market_data or {}).get(
+                "growth_rate", "Growth rate not available in sources"
+            ),
             "research_summary": market_research,
-            "trends": market_trends,
+            "customer_segments": (market_data or {}).get("customer_segments", []),
+            "target_segments": (market_data or {}).get("target_segments", []),
+            "trends": (market_data or {}).get("trends", []),
+            "opportunities": (market_data or {}).get("opportunities", []),
+            "challenges": (market_data or {}).get("challenges", []),
+            "demand_indicators": (market_data or {}).get("demand_indicators", []),
+            "source_urls": (market_data or {}).get("source_urls", []),
+            "market_metrics": (market_data or {}).get("market_metrics", {}),
             "demand_drivers": (market_data or {}).get(
                 "demand_drivers",
-                f"Elevated adoption of automation, rising cost pressures in {industry}, and legacy dissatisfaction."
+                "Not available in supplied market evidence",
             ),
         }
 

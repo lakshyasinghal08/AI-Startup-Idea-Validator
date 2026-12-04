@@ -1,8 +1,8 @@
 # Multi-Agent System Design Specification
 
 **Project:** AI-Based Startup Idea Validator with Market Analysis Assistance  
-**Program:** Infosys Springboard Virtual Internship 7.0 — Milestone 1  
-**Scope:** Milestone 1 Core Agents & Future Planned System Architecture  
+**Program:** Infosys Springboard Virtual Internship 7.0 — Milestone 2
+**Scope:** Milestone 2 Agent Pipeline and Future System Architecture
 
 ---
 
@@ -12,7 +12,7 @@ The **AI Startup Idea Validator** uses specialized AI agents with strict boundar
 
 ---
 
-## 2. Milestone 1 Active Agent Pipeline
+## 2. Milestone 2 Active Agent Pipeline
 
 ```mermaid
 graph TD
@@ -29,12 +29,12 @@ graph TD
         TavilyService --> LiveResults["Live Market Intelligence Snippets"]
     end
 
-    subgraph FutureAgents ["Future Planned Features (Milestone 2+)"]
-        LiveResults -.-> MarketAgent["Market Agent (TAM/SAM/SOM Sizing)"]
-        LiveResults -.-> CompetitorAgent["Competitor Intelligence Agent"]
-        MarketAgent -.-> SWOTAgent["SWOT Analysis Agent"]
-        CompetitorAgent -.-> SWOTAgent
-        SWOTAgent -.-> ReportAgent["Report Agent (16-Section Dossier)"]
+    subgraph Milestone2Agents ["Milestone 2 Active Agents"]
+        LiveResults --> MarketAgent["Market Agent (TAM/SAM/SOM Sizing)"]
+        LiveResults --> CompetitorAgent["Competitor Intelligence Agent"]
+        MarketAgent --> SWOTAgent["SWOT Analysis Agent"]
+        CompetitorAgent --> SWOTAgent
+        SWOTAgent --> ReportAgent["Report Agent (16-Section Dossier)"]
     end
 ```
 
@@ -100,18 +100,19 @@ graph TD
 
 ---
 
-## 5. Future Planned Features (Milestone 2 and Beyond)
+## 5. Milestone 2 Agent Responsibilities
 
-The following agents represent future extensions that will build upon Milestone 1's structured outputs:
+These agents operate downstream of the Milestone 1 idea extraction and Tavily search stages:
 
 ### 5.1 Market Agent (`market_agent.py`)
-* **Planned Responsibility**: Sizing the market using top-down industry databases and bottom-up arithmetic (TAM, SAM, SOM calculations and CAGR projections).
+* **Milestone 2 Responsibility**: Analyze the supplied Tavily snippets for market sizing, growth, trends, demand signals, and customer segments. Extract quantitative TAM/SAM/SOM and CAGR figures only when a source quote supports them; otherwise return explicit unavailable values.
+* **Evidence Handling**: Retain only supplied source URLs, require exact snippet quotes for evidence-backed findings, and label idea-derived analysis as inference. Market demand scores remain unavailable unless a transparent scoring methodology is introduced.
 
 ### 5.2 Competitor Agent (`competitor_agent.py`)
-* **Planned Responsibility**: Mapping competitor landscape, categorizing direct vs. indirect competitors, identifying incumbent vulnerabilities, and scoring competitive moats.
+* **Responsibility**: Mapping competitor landscape, categorizing direct vs. indirect competitors, identifying incumbent vulnerabilities, and scoring competitive moats.
 
 ### 5.3 SWOT Agent (`swot_agent.py`)
-* **Planned Responsibility**: Synthesizing a 4-quadrant SWOT matrix (Strengths, Weaknesses, Opportunities, Threats) by cross-referencing internal idea feasibility against live market threats.
+* **Responsibility**: Synthesizing a 4-quadrant SWOT matrix (Strengths, Weaknesses, Opportunities, Threats) by cross-referencing internal idea feasibility against live market threats.
 
 ### 5.4 Report Agent (`report_agent.py`)
-* **Planned Responsibility**: Aggregating all multi-agent findings into a 16-section management consulting brief with automated executive summary and PDF export.
+* **Responsibility**: Aggregating multi-agent findings into a 16-section management consulting brief.

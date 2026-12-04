@@ -92,9 +92,9 @@ sequenceDiagram
     "title": "AI Student Interview Preparation Platform",
     "status": "completed",
     "scores": {
-      "overall": 82.8,
+      "overall": 83.2,
       "feasibility": 85.0,
-      "market_demand": 82.0,
+      "market_demand": null,
       "uniqueness": 81.0
     },
     "executive_summary": "Executive Validation Dossier: Demonstrates solid market fundamentals and addressable competitive moats...",
@@ -103,11 +103,12 @@ sequenceDiagram
     "proposed_solution": "An intelligent simulator providing real-time evaluation, domain-specific questions, and tailored coaching...",
     "target_customers": "College students, boot camp graduates, career switchers, and university placement teams...",
     "market_analysis": {
-      "tam": "$8.5B Global EdTech / Career Market",
-      "sam": "$1.9B Target Higher Ed & Graduate Segment",
-      "som": "$140M Realistic Beachhead",
-      "cagr": "15.8% CAGR",
-      "demand_drivers": "Accelerating migration toward remote hiring and AI preparation tooling."
+      "tam": "Quantitative sizing data not available in sources",
+      "sam": "Quantitative sizing data not available in sources",
+      "som": "Quantitative sizing data not available in sources",
+      "cagr": "CAGR not available in sources",
+      "trends": [],
+      "demand_drivers": "Not available in supplied market evidence"
     },
     "competitor_analysis": {
       "direct_competitors": [
@@ -136,7 +137,7 @@ sequenceDiagram
       "Phase 2: Launch functional MVP for behavioral interviews",
       "Phase 3: Secure 3 university career center pilot partnerships"
     ],
-    "overall_validation_score": 82.8,
+    "overall_validation_score": 83.2,
     "final_conclusion": "Strategic Verdict: Highly Viable with defined execution milestones."
   },
   "message": "Idea validated successfully via multi-agent pipeline",
