@@ -4,9 +4,13 @@ import {
   Award,
   BarChart3,
   Building2,
+  Check,
   CheckSquare,
   Compass,
+  Copy,
   CreditCard,
+  Download,
+  FileDown,
   FileText,
   Grid,
   Lightbulb,
@@ -21,18 +25,47 @@ import {
 import Card from '@/components/common/Card';
 import Button from '@/components/common/Button';
 import CompetitorCard from '@/components/validator/CompetitorCard';
+import CompetitorComparisonTable from '@/components/validator/CompetitorComparisonTable';
+import QuickSummaryGrid from '@/components/validator/QuickSummaryGrid';
+import {
+  copyReportToClipboard,
+  downloadMarkdownFile,
+  printOrSaveAsPdf,
+} from '@/utils/exportReport';
 
 const REPORT_SECTIONS = [
   { id: 'report-overview', label: 'Overview', icon: Compass },
-  { id: 'report-market', label: 'Market Analysis', icon: TrendingUp },
+  { id: 'report-market', label: 'Market', icon: TrendingUp },
   { id: 'report-competitors', label: 'Competitors', icon: Swords },
   { id: 'report-swot', label: 'SWOT', icon: Grid },
   { id: 'report-recommendations', label: 'Recommendations', icon: CheckSquare },
-  { id: 'report-verdict', label: 'Score & Verdict', icon: Award },
+  { id: 'report-risks', label: 'Risks', icon: ShieldAlert },
+  { id: 'report-conclusion', label: 'Conclusion', icon: Award },
 ];
 
-export const ReportView = ({ report, onReset, onPrint }) => {
+const RECOMMENDATION_ICONS = [Compass, Rocket, Target, TrendingUp];
+
+/**
+ * Extracts a bold headline figure (e.g. "$96.7 B", "12.10%", "$241.1 billion")
+ * from narrative TAM/SAM/SOM/CAGR text while keeping the full sentence readable.
+ */
+const parseMetricDisplay = (rawText) => {
+  if (!rawText || typeof rawText !== 'string') {
+    return { headline: 'N/A', detail: '' };
+  }
+  const currencyMatch = rawText.match(/(\$[\d,.]+\s?(?:[BMKTbmkt]|billion|million|trillion)?)/);
+  const percentMatch = rawText.match(/([\d,.]+%\s?(?:CAGR)?)/i);
+  const headline = currencyMatch ? currencyMatch[1].trim() : percentMatch ? percentMatch[1].trim() : null;
+
+  return {
+    headline,
+    detail: rawText,
+  };
+};
+
+export const ReportView = ({ report, onReset }) => {
   const [activeSection, setActiveSection] = useState('report-overview');
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -63,42 +96,116 @@ export const ReportView = ({ report, onReset, onPrint }) => {
     }
   };
 
+  const handleCopy = async () => {
+    try {
+      await copyReportToClipboard(report);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Copy failed:', err);
+    }
+  };
+
+  const handleDownloadMarkdown = () => {
+    downloadMarkdownFile(report);
+  };
+
+  const handlePrintOrPdf = () => {
+    printOrSaveAsPdf(report);
+  };
+
   const overallScore = report.overall_validation_score || report.scores?.overall || 82.0;
+  const directCompetitors =
+    report.competitor_analysis?.direct_competitors?.length > 0
+      ? report.competitor_analysis.direct_competitors
+      : Array.isArray(report.competitors)
+      ? report.competitors
+      : [];
+
+  const tamInfo = parseMetricDisplay(report.market_analysis?.tam || report.market_potential?.tam);
+  const samInfo = parseMetricDisplay(report.market_analysis?.sam || report.market_potential?.sam);
+  const somInfo = parseMetricDisplay(report.market_analysis?.som || report.market_potential?.som);
+  const cagrInfo = parseMetricDisplay(report.market_analysis?.cagr || report.market_potential?.cagr);
 
   return (
     <div className="space-y-6">
-      {/* Top Report Header */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider">
-            <span className="text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full">
-              Validation Dossier
-            </span>
-            <span className="text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
-              Score: {overallScore}/100
-            </span>
-            <span className="text-slate-400 font-mono lowercase">#{report.id}</span>
+      {/* Top Report Header + Export Action Bar */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider">
+              <span className="text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full">
+                AI Strategy Dashboard
+              </span>
+              <span className="text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
+                Score: {overallScore}/100
+              </span>
+              <span className="text-slate-400 font-mono lowercase">#{report.id}</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              {report.title || 'Startup Validation Report'}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Status: <span className="font-semibold text-emerald-600 uppercase">{report.status}</span>{' '}
+              &bull; Sector: <span className="font-medium text-slate-700">{report.industry}</span>
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            {report.title || 'Startup Validation Report'}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Status: <span className="font-semibold text-emerald-600 uppercase">{report.status}</span>{' '}
-            &bull; Industry: <span className="font-medium text-slate-700">{report.industry}</span>
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 no-print">
-          <Button variant="secondary" size="sm" onClick={onPrint}>
-            <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Print Report</span>
-          </Button>
-          <Button variant="primary" size="sm" onClick={onReset}>
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Validate Another Idea</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 no-print">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleCopy}
+              aria-label="Copy report as Markdown"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                  <span className="text-emerald-700">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Copy Report</span>
+                </>
+              )}
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleDownloadMarkdown}
+              aria-label="Download report as Markdown file"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Markdown</span>
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handlePrintOrPdf}
+              aria-label="Download report as PDF"
+            >
+              <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>PDF</span>
+            </Button>
+
+            <Button variant="secondary" size="sm" onClick={handlePrintOrPdf} aria-label="Print report">
+              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Print</span>
+            </Button>
+
+            <Button variant="primary" size="sm" onClick={onReset}>
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>New Validation</span>
+            </Button>
+          </div>
         </div>
       </div>
+
+      {/* Quick Summary Dashboard Cards */}
+      <QuickSummaryGrid report={report} />
 
       {/* Mobile/Tablet Sticky Navigation Strip */}
       <nav
@@ -128,16 +235,16 @@ export const ReportView = ({ report, onReset, onPrint }) => {
         </div>
       </nav>
 
-      {/* Main Layout: Sticky Sidebar + Report Content */}
+      {/* Main Layout: Sticky Left Sidebar + Content */}
       <div className="flex flex-col lg:flex-row gap-8 items-start">
-        {/* Desktop Sticky Sidebar */}
+        {/* Desktop Sticky Left Sidebar */}
         <aside className="hidden lg:block w-56 flex-shrink-0 sticky top-24 no-print">
           <nav
             aria-label="Report Table of Contents"
             className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-sm space-y-1"
           >
             <p className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Report Sections
+              Navigation
             </p>
             {REPORT_SECTIONS.map((sec) => {
               const Icon = sec.icon;
@@ -163,11 +270,11 @@ export const ReportView = ({ report, onReset, onPrint }) => {
 
         {/* Report Body Sections */}
         <div className="flex-1 min-w-0 space-y-6 w-full">
-          {/* SECTION 1: OVERVIEW */}
+          {/* 1. OVERVIEW */}
           <div id="report-overview" className="space-y-6 scroll-mt-24">
             <Card
               title="Executive Summary"
-              subtitle="High-level synthesis and commercial viability verdict"
+              subtitle="High-level synthesis and commercial viability assessment"
               icon={FileText}
               iconClassName="text-blue-600 bg-blue-50 border-blue-100"
             >
@@ -178,7 +285,7 @@ export const ReportView = ({ report, onReset, onPrint }) => {
 
             <Card
               title="Startup Overview"
-              subtitle="Business concept and market positioning"
+              subtitle="Venture proposition and market alignment"
               icon={Compass}
               iconClassName="text-indigo-600 bg-indigo-50 border-indigo-100"
             >
@@ -193,7 +300,7 @@ export const ReportView = ({ report, onReset, onPrint }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card
                 title="Problem Statement"
-                subtitle="Market friction and customer pain points"
+                subtitle="Customer friction and market inefficiencies"
                 icon={Target}
                 iconClassName="text-rose-600 bg-rose-50 border-rose-100"
               >
@@ -204,7 +311,7 @@ export const ReportView = ({ report, onReset, onPrint }) => {
 
               <Card
                 title="Proposed Solution"
-                subtitle="Product architecture and value delivery"
+                subtitle="Product capability and core mechanism"
                 icon={Lightbulb}
                 iconClassName="text-amber-600 bg-amber-50 border-amber-100"
               >
@@ -230,7 +337,7 @@ export const ReportView = ({ report, onReset, onPrint }) => {
 
               <Card
                 title="Industry Vertical"
-                subtitle="Market sector classification"
+                subtitle="Primary market classification"
                 icon={Building2}
                 iconClassName="text-violet-600 bg-violet-50 border-violet-100"
               >
@@ -238,13 +345,13 @@ export const ReportView = ({ report, onReset, onPrint }) => {
                   {report.industry || 'Technology & Services'}
                 </p>
                 <p className="text-xs text-slate-500 mt-1.5">
-                  Domain-specific regulatory and competitive dynamics apply.
+                  Domain-specific regulatory and adoption dynamics apply.
                 </p>
               </Card>
 
               <Card
                 title="Business Model"
-                subtitle="Revenue mechanics"
+                subtitle="Monetization structure"
                 icon={CreditCard}
                 iconClassName="text-emerald-600 bg-emerald-50 border-emerald-100"
               >
@@ -252,17 +359,17 @@ export const ReportView = ({ report, onReset, onPrint }) => {
                   {report.business_model || 'Subscription SaaS / Freemium'}
                 </p>
                 <p className="text-xs text-slate-500 mt-1.5">
-                  Structured for repeatable unit economics and retention.
+                  Designed for predictable recurring unit economics.
                 </p>
               </Card>
             </div>
           </div>
 
-          {/* SECTION 2: MARKET ANALYSIS */}
+          {/* 2. MARKET ANALYSIS */}
           <div id="report-market" className="scroll-mt-24">
             <Card
-              title="Market Research & Sizing"
-              subtitle="Evidence-based market intelligence from live sources"
+              title="Market Analysis & Sizing"
+              subtitle="Live market scale estimates and growth trajectories via Tavily"
               icon={TrendingUp}
               iconClassName="text-emerald-600 bg-emerald-50 border-emerald-100"
             >
@@ -273,44 +380,29 @@ export const ReportView = ({ report, onReset, onPrint }) => {
                     'Qualitative market analysis indicates expanding demand.'}
                 </p>
 
-                {/* Statistic Cards: TAM / SAM / SOM / CAGR */}
+                {/* Highlighted Metric Cards: TAM / SAM / SOM / CAGR */}
                 {report.market_analysis && (report.market_analysis.tam || report.market_potential?.tam) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        TAM &bull; Total Addressable Market
-                      </span>
-                      <p className="text-sm font-semibold text-slate-900 leading-relaxed">
-                        {report.market_analysis?.tam || report.market_potential?.tam}
-                      </p>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
-                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        SAM &bull; Serviceable Available Market
-                      </span>
-                      <p className="text-sm font-semibold text-slate-900 leading-relaxed">
-                        {report.market_analysis?.sam || report.market_potential?.sam}
-                      </p>
-                    </div>
-
-                    <div className="bg-blue-50/60 border border-blue-200/80 rounded-xl p-4 space-y-1.5">
-                      <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
-                        SOM &bull; Serviceable Obtainable Market
-                      </span>
-                      <p className="text-sm font-semibold text-slate-900 leading-relaxed">
-                        {report.market_analysis?.som || report.market_potential?.som}
-                      </p>
-                    </div>
-
-                    <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-4 space-y-1.5">
-                      <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
-                        CAGR &bull; Market Growth Trajectory
-                      </span>
-                      <p className="text-sm font-semibold text-slate-900 leading-relaxed">
-                        {report.market_analysis?.cagr || report.market_potential?.cagr}
-                      </p>
-                    </div>
+                    {[
+                      { label: 'TAM • Total Addressable Market', info: tamInfo, style: 'bg-slate-50 border-slate-200 text-slate-900' },
+                      { label: 'SAM • Serviceable Available Market', info: samInfo, style: 'bg-slate-50 border-slate-200 text-slate-900' },
+                      { label: 'SOM • Serviceable Obtainable Market', info: somInfo, style: 'bg-blue-50/70 border-blue-200 text-blue-900' },
+                      { label: 'CAGR • Compound Annual Growth Rate', info: cagrInfo, style: 'bg-emerald-50/70 border-emerald-200 text-emerald-900' },
+                    ].map((metric) => (
+                      <div key={metric.label} className={`border rounded-xl p-4 space-y-2 ${metric.style}`}>
+                        <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+                          {metric.label}
+                        </p>
+                        {metric.info.headline && (
+                          <p className="text-2xl font-extrabold tracking-tight tabular-nums">
+                            {metric.info.headline}
+                          </p>
+                        )}
+                        <p className="text-xs sm:text-sm leading-relaxed opacity-90">
+                          {metric.info.detail}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 )}
 
@@ -336,23 +428,19 @@ export const ReportView = ({ report, onReset, onPrint }) => {
             </Card>
           </div>
 
-          {/* SECTION 3: COMPETITORS */}
+          {/* 3. COMPETITOR ANALYSIS */}
           <div id="report-competitors" className="scroll-mt-24">
             <Card
-              title="Competitor Intelligence"
-              subtitle="Grounded market competitors, positioning, strengths, weaknesses & moats"
+              title="Competitor Analysis"
+              subtitle="Grounded market competitors, side-by-side matrix, market gaps & moats"
               icon={Swords}
               iconClassName="text-orange-600 bg-orange-50 border-orange-100"
             >
               <div className="space-y-6">
+                {/* Cards Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {report.competitor_analysis?.direct_competitors &&
-                  report.competitor_analysis.direct_competitors.length > 0 ? (
-                    report.competitor_analysis.direct_competitors.map((c, idx) => (
-                      <CompetitorCard key={idx} competitor={c} />
-                    ))
-                  ) : Array.isArray(report.competitors) && report.competitors.length > 0 ? (
-                    report.competitors.map((comp, idx) => <CompetitorCard key={idx} competitor={comp} />)
+                  {directCompetitors.length > 0 ? (
+                    directCompetitors.map((c, idx) => <CompetitorCard key={idx} competitor={c} />)
                   ) : (
                     <div className="col-span-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-500">
                       No direct competitors identified in current search evidence.
@@ -360,8 +448,11 @@ export const ReportView = ({ report, onReset, onPrint }) => {
                   )}
                 </div>
 
+                {/* Comparison Matrix Table underneath */}
+                <CompetitorComparisonTable competitors={directCompetitors} />
+
                 {/* Market Gap & Defensive Moats */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                   <div className="bg-blue-50/50 border border-blue-200/70 rounded-xl p-4 space-y-2">
                     <h4 className="text-xs font-bold text-blue-800 uppercase tracking-wider">
                       Unaddressed Market Gap
@@ -394,11 +485,11 @@ export const ReportView = ({ report, onReset, onPrint }) => {
             </Card>
           </div>
 
-          {/* SECTION 4: SWOT */}
-          <div id="report-swot" className="space-y-6 scroll-mt-24">
+          {/* 4. SWOT ANALYSIS (2x2 Grid) */}
+          <div id="report-swot" className="scroll-mt-24">
             <Card
               title="SWOT Analysis"
-              subtitle="Four-quadrant internal and external strategic matrix"
+              subtitle="Clean 2×2 internal and external strategic matrix"
               icon={Grid}
               iconClassName="text-purple-600 bg-purple-50 border-purple-100"
             >
@@ -456,83 +547,92 @@ export const ReportView = ({ report, onReset, onPrint }) => {
                 </div>
               </div>
             </Card>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card
-                title="Business Opportunities"
-                subtitle="Growth vectors and expansion paths"
-                icon={Rocket}
-                iconClassName="text-blue-600 bg-blue-50 border-blue-100"
-              >
-                <ul className="text-sm text-slate-700 space-y-2 list-disc pl-4">
-                  {(
-                    report.opportunities ||
-                    report.business_opportunities ||
-                    report.growth_opportunities ||
-                    []
-                  ).map((opp, idx) => (
-                    <li key={idx} className="leading-relaxed">
-                      {opp}
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-
-              <Card
-                title="Potential Risks & Mitigations"
-                subtitle="Execution risks and defensive hurdles"
-                icon={ShieldAlert}
-                iconClassName="text-rose-600 bg-rose-50 border-rose-100"
-              >
-                <ul className="text-sm text-slate-700 space-y-2 list-disc pl-4">
-                  {(report.risks || report.potential_risks || report.business_risks || []).map(
-                    (risk, idx) => (
-                      <li key={idx} className="leading-relaxed">
-                        {risk}
-                      </li>
-                    )
-                  )}
-                </ul>
-              </Card>
-            </div>
           </div>
 
-          {/* SECTION 5: RECOMMENDATIONS */}
+          {/* 5. RECOMMENDATIONS (Actionable Cards with Icons) */}
           <div id="report-recommendations" className="scroll-mt-24">
             <Card
               title="Strategic Recommendations"
-              subtitle="Prioritized 30&ndash;90 day execution roadmap"
+              subtitle="Actionable next steps & execution milestones"
               icon={CheckSquare}
               iconClassName="text-teal-600 bg-teal-50 border-teal-100"
             >
-              <div className="space-y-3">
-                {(report.recommendations || []).map((rec, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-3 p-3.5 bg-slate-50 border border-slate-200/90 rounded-xl text-sm text-slate-800"
-                  >
-                    <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
-                      {idx + 1}
-                    </span>
-                    <p className="leading-relaxed">{rec}</p>
-                  </div>
-                ))}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(report.recommendations || []).map((rec, idx) => {
+                  const RecIcon = RECOMMENDATION_ICONS[idx % RECOMMENDATION_ICONS.length];
+                  return (
+                    <div
+                      key={idx}
+                      className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-4 flex items-start gap-3"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <RecIcon className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
+                          Action {idx + 1}
+                        </span>
+                        <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">{rec}</p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </Card>
           </div>
 
-          {/* SECTION 6: SCORE & VERDICT */}
-          <div id="report-verdict" className="space-y-6 scroll-mt-24">
+          {/* 6. RISK ASSESSMENT & OPPORTUNITIES */}
+          <div id="report-risks" className="grid grid-cols-1 md:grid-cols-2 gap-6 scroll-mt-24">
             <Card
-              title="Validation Score Breakdown"
-              subtitle="Quantitative evaluation indices (0&ndash;100 scale)"
+              title="Risk Assessment"
+              subtitle="Execution hurdles and competitive vulnerabilities"
+              icon={ShieldAlert}
+              iconClassName="text-rose-600 bg-rose-50 border-rose-100"
+            >
+              <ul className="text-sm text-slate-700 space-y-2.5 list-disc pl-4">
+                {(report.risks || report.potential_risks || report.business_risks || []).map(
+                  (risk, idx) => (
+                    <li key={idx} className="leading-relaxed">
+                      {risk}
+                    </li>
+                  )
+                )}
+              </ul>
+            </Card>
+
+            <Card
+              title="Growth Opportunities"
+              subtitle="Scalability vectors and market expansion paths"
+              icon={Rocket}
+              iconClassName="text-blue-600 bg-blue-50 border-blue-100"
+            >
+              <ul className="text-sm text-slate-700 space-y-2.5 list-disc pl-4">
+                {(
+                  report.opportunities ||
+                  report.business_opportunities ||
+                  report.growth_opportunities ||
+                  []
+                ).map((opp, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    {opp}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+
+          {/* 7. OVERALL SCORE & FINAL CONCLUSION */}
+          <div id="report-conclusion" className="space-y-6 scroll-mt-24">
+            <Card
+              title="Overall Score Breakdown"
+              subtitle="Quantitative evaluation indices (0–100 scale)"
               icon={BarChart3}
               iconClassName="text-blue-600 bg-blue-50 border-blue-100"
             >
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="bg-blue-50/80 border border-blue-200 rounded-xl p-4 text-center col-span-2 sm:col-span-1">
                   <p className="text-[11px] font-bold text-blue-800 uppercase tracking-wider">
-                    Composite
+                    Overall Score
                   </p>
                   <p className="text-3xl font-extrabold text-blue-700 mt-1.5 tabular-nums">
                     {overallScore}

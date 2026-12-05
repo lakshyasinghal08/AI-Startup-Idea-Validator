@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Cpu, Search, TrendingUp, Swords, FileText } from 'lucide-react';
+import { CheckCircle2, Circle, Cpu, FileText, Loader2, Search, Swords, TrendingUp } from 'lucide-react';
 
-const PIPELINE_STAGES = [
-  { label: 'Idea Analysis', detail: 'Extracting problem, solution, audience & business model', icon: Cpu },
-  { label: 'Searching Market', detail: 'Running live web research queries via Tavily Search', icon: Search },
-  { label: 'Market Analysis', detail: 'Estimating TAM, SAM, SOM, CAGR & growth drivers', icon: TrendingUp },
-  { label: 'Competitor Analysis', detail: 'Benchmarking real companies, pricing, gaps & moats', icon: Swords },
-  { label: 'Report Generation', detail: 'Synthesizing executive dossier & validation scores', icon: FileText },
+const ORCHESTRATION_NODES = [
+  { key: 'idea', label: 'Idea Analysis', detail: 'Structured problem, audience & business model extraction', icon: Cpu },
+  { key: 'market', label: 'Market Research', detail: 'Live Tavily market queries, TAM/SAM/SOM & growth trends', icon: TrendingUp },
+  { key: 'competitor', label: 'Competitor Analysis', detail: 'Benchmarking real companies, pricing & market gaps', icon: Swords },
+  { key: 'swot', label: 'SWOT Analysis', detail: 'Strategic 4-quadrant strengths, weaknesses & risks', icon: Search },
+  { key: 'report', label: 'Final Report', detail: 'Executive dashboard & consulting dossier assembly', icon: FileText },
 ];
 
-export const ValidationLoadingState = () => {
+export const ValidationLoadingState = ({ requestPhase = 'running' }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
@@ -19,55 +19,92 @@ export const ValidationLoadingState = () => {
     return () => clearInterval(timer);
   }, []);
 
+  const isCompleted = requestPhase === 'completed';
+
   return (
     <div
       role="status"
       aria-live="polite"
-      className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-12 shadow-sm max-w-2xl mx-auto space-y-8"
+      className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10 shadow-sm max-w-3xl mx-auto space-y-8"
     >
+      {/* Top Banner */}
       <div className="text-center space-y-3">
         <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center mx-auto">
           <Loader2 className="w-6 h-6 text-blue-600 animate-spin" aria-hidden="true" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-          Running Multi-Agent Validation Pipeline
+        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          Multi-Agent Validation in Progress
         </h2>
-        <p className="text-sm text-slate-600 max-w-md mx-auto">
-          The backend orchestrator is executing sequential AI analysis and live Tavily market research.
-          This typically completes within 15&ndash;35 seconds.
+        <p className="text-sm text-slate-600 max-w-lg mx-auto">
+          Your startup idea has been sent to the FastAPI Multi-Agent Orchestrator. Real-time Tavily searches
+          and Groq LLM evaluations run in sequence and typically finish in 15&ndash;35 seconds.
         </p>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-medium tabular-nums">
-          <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" aria-hidden="true" />
-          <span>Processing request &bull; {elapsedSeconds}s elapsed</span>
+
+        {/* Honest Request Lifecycle Bar */}
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1 text-xs font-medium">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Request Submitted</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 tabular-nums">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            <span>Awaiting Backend Pipeline ({elapsedSeconds}s)</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
+            <Circle className="w-3 h-3" aria-hidden="true" />
+            <span>Render Dashboard</span>
+          </span>
         </div>
       </div>
 
-      {/* Transparent Pipeline Sequence (No fake progress assertions) */}
+      {/* Visual Pipeline Sequence */}
       <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-5 space-y-3">
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-          Orchestrated Execution Sequence
-        </p>
-        <ul className="space-y-3">
-          {PIPELINE_STAGES.map((stage, idx) => {
-            const Icon = stage.icon;
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            Active Backend Pipeline Topology
+          </p>
+          <span className="text-[11px] font-medium text-slate-500">Single Synchronous Request</span>
+        </div>
+
+        <ol className="space-y-2.5">
+          {ORCHESTRATION_NODES.map((node, idx) => {
+            const Icon = node.icon;
             return (
-              <li key={stage.label} className="flex items-start gap-3">
-                <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center flex-shrink-0 text-slate-600">
-                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <li
+                key={node.key}
+                className="flex items-center gap-3 bg-white border border-slate-200/80 rounded-xl px-4 py-3"
+              >
+                <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center flex-shrink-0 text-blue-600">
+                  <Icon className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-slate-800">
-                      {idx + 1}. {stage.label}
+                  <p className="text-sm font-semibold text-slate-900">
+                    {idx + 1}. {node.label}
+                  </p>
+                  <p className="text-xs text-slate-500 truncate sm:whitespace-normal">{node.detail}</p>
+                </div>
+                <div className="flex-shrink-0">
+                  {isCompleted ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      <span className="hidden sm:inline">Completed</span>
                     </span>
-                    <span className="text-[11px] font-medium text-slate-400">Queued in pipeline</span>
-                  </div>
-                  <p className="text-xs text-slate-500">{stage.detail}</p>
+                  ) : idx === 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-100">
+                      <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                      <span>Running</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
+                      <Circle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">In Pipeline</span>
+                    </span>
+                  )}
                 </div>
               </li>
             );
           })}
-        </ul>
+        </ol>
       </div>
     </div>
   );
