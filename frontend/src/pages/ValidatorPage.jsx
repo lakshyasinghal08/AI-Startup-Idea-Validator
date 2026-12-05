@@ -1,10 +1,30 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AlertCircle, Sparkles } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Lightbulb, Sparkles } from 'lucide-react';
 import ideaApi from '@/api/ideaApi';
+import Card from '@/components/common/Card';
 import IdeaInputCard from '@/components/validator/IdeaInputCard';
 import ValidationLoadingState from '@/components/validator/ValidationLoadingState';
 import ReportView from '@/components/validator/ReportView';
+
+const WRITING_TIPS = [
+  {
+    title: 'Target Audience',
+    description: 'Specify who experiences the pain (e.g., college seniors, regional logistics fleets, indie clinics).',
+  },
+  {
+    title: 'Core Pain Point',
+    description: 'Explain why existing tools or manual workflows fall short today.',
+  },
+  {
+    title: 'Product Mechanism',
+    description: 'Mention how your product solves it (e.g., AI mock voice coaching, automated route scoring).',
+  },
+  {
+    title: 'Business Model',
+    description: 'Include how you plan to monetize (freemium B2C, per-seat B2B SaaS, or university licensing).',
+  },
+];
 
 export const ValidatorPage = () => {
   const location = useLocation();
@@ -55,13 +75,9 @@ export const ValidatorPage = () => {
     setError(null);
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
-    <div className={report ? 'max-w-6xl mx-auto py-2 space-y-6' : 'max-w-4xl mx-auto py-4 space-y-8'}>
-      {/* Page Header (Hidden when viewing report or loading) */}
+    <div className={report ? 'max-w-7xl mx-auto py-2 space-y-6' : 'max-w-4xl mx-auto py-4 space-y-8'}>
+      {/* Empty / Welcome State Header */}
       {!report && !loading && (
         <div className="space-y-3 text-center sm:text-left">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-semibold">
@@ -72,8 +88,9 @@ export const ValidatorPage = () => {
             Startup Idea Validator
           </h1>
           <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-            Describe your venture concept below. Our sequential multi-agent pipeline structures the proposition,
-            gathers live Tavily market intelligence, benchmarks real competitors, and generates an executive dossier.
+            Submit your venture concept to trigger our sequential multi-agent pipeline. It analyzes market
+            opportunity via live Tavily search, profiles real competitors, evaluates SWOT, and generates an
+            exportable executive dashboard.
           </p>
         </div>
       )}
@@ -92,23 +109,48 @@ export const ValidatorPage = () => {
         </div>
       )}
 
-      {/* Loading Experience */}
-      {loading && <ValidationLoadingState />}
+      {/* Visual Pipeline Loading Experience */}
+      {loading && <ValidationLoadingState requestPhase="running" />}
 
-      {/* Idea Input Card */}
+      {/* Input Form & Empty-State Writing Guide */}
       {!loading && !report && (
-        <IdeaInputCard
-          ideaText={ideaText}
-          onChangeIdea={setIdeaText}
-          onSubmit={handleSubmit}
-          loading={loading}
-        />
+        <div className="space-y-8">
+          <IdeaInputCard
+            ideaText={ideaText}
+            onChangeIdea={setIdeaText}
+            onSubmit={handleSubmit}
+            loading={loading}
+          />
+
+          <Card
+            title="Tips for a High-Precision Analysis"
+            subtitle="Include these four dimensions to get sharper TAM sizing and competitor matches"
+            icon={Lightbulb}
+            iconClassName="text-amber-600 bg-amber-50 border-amber-100"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {WRITING_TIPS.map((tip) => (
+                <div
+                  key={tip.title}
+                  className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4 flex items-start gap-3"
+                >
+                  <CheckCircle2
+                    className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    <h4 className="text-sm font-semibold text-slate-900">{tip.title}</h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">{tip.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
       )}
 
-      {/* Report Display with Sticky Navigation */}
-      {!loading && report && (
-        <ReportView report={report} onReset={handleReset} onPrint={handlePrint} />
-      )}
+      {/* Full Dashboard Report */}
+      {!loading && report && <ReportView report={report} onReset={handleReset} />}
     </div>
   );
 };

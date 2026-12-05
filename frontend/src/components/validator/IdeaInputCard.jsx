@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { Sparkles, ArrowRight, Loader2 } from 'lucide-react';
 import Card from '@/components/common/Card';
 import Button from '@/components/common/Button';
 
@@ -75,7 +75,7 @@ export const IdeaInputCard = ({
             value={ideaText}
             onChange={(e) => onChangeIdea(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Describe the problem you are solving, your target customers, and how your product works (e.g., An AI platform that helps college students practice technical and behavioral interviews with instant feedback)..."
+            placeholder="Describe the core problem, target users, solution approach, and pricing model (e.g., I want to build an AI platform that helps students prepare for interviews)..."
             required
             disabled={loading}
             className="w-full min-h-[140px] p-4 border border-slate-300 rounded-xl bg-slate-50/40 text-slate-900 text-sm sm:text-base leading-relaxed placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 disabled:bg-slate-100 disabled:text-slate-500 transition resize-y"
@@ -83,7 +83,7 @@ export const IdeaInputCard = ({
 
           {/* Example Prompts */}
           <div className="pt-1 space-y-2">
-            <p className="text-xs font-medium text-slate-500">Try an example idea:</p>
+            <p className="text-xs font-medium text-slate-500">Try a sample startup idea:</p>
             <div className="flex flex-wrap gap-2">
               {EXAMPLE_IDEAS.map((example) => (
                 <button
@@ -100,10 +100,12 @@ export const IdeaInputCard = ({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
           <p className="text-xs text-slate-500">
-            Analyzed live via Groq LLM & Tavily Web Intelligence &bull;{' '}
-            <span className="hidden sm:inline font-mono text-slate-400">Ctrl + Enter</span>
+            Powered by Groq LLM & Tavily Web Search &bull;{' '}
+            <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[11px] font-mono bg-slate-100 border border-slate-200 rounded text-slate-600">
+              Ctrl/Cmd + Enter
+            </kbd>
             <span className="hidden sm:inline"> to submit</span>
           </p>
 
@@ -112,10 +114,20 @@ export const IdeaInputCard = ({
             variant="accent"
             size="lg"
             disabled={isDisabled}
+            aria-busy={loading}
             className="w-full sm:w-auto px-6"
           >
-            <span>{loading ? 'Validating Idea...' : 'Validate Startup Idea'}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                <span>Analyzing Idea...</span>
+              </>
+            ) : (
+              <>
+                <span>Validate Startup Idea</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </>
+            )}
           </Button>
         </div>
       </form>
