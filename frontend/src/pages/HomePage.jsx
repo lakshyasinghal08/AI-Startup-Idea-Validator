@@ -1,113 +1,156 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Target, TrendingUp, Swords, Grid, Sparkles } from 'lucide-react';
 import Button from '@/components/common/Button';
 import Card from '@/components/common/Card';
+import IdeaInputCard from '@/components/validator/IdeaInputCard';
 
 export const HomePage = () => {
+  const navigate = useNavigate();
+  const [heroIdea, setHeroIdea] = useState('');
+
+  const handleHeroSubmit = (e) => {
+    e.preventDefault();
+    if (!heroIdea.trim()) return;
+    navigate('/validator', { state: { initialIdea: heroIdea, autoSubmit: true } });
+  };
+
   const features = [
     {
+      icon: Target,
+      iconClass: 'text-blue-600 bg-blue-50 border-blue-100',
       title: 'Problem-Solution Fit',
       description:
-        'Analyzes the clarity of your core problem statement and checks if your proposed solution directly addresses verifiable customer friction.',
+        'Structures your startup proposition into clear customer personas, monetization mechanics, and value drivers.',
     },
     {
-      title: 'Market Sizing & Demand',
+      icon: TrendingUp,
+      iconClass: 'text-emerald-600 bg-emerald-50 border-emerald-100',
+      title: 'Live Market Sizing (TAM/SAM/SOM)',
       description:
-        'Calculates Total Addressable Market (TAM), Serviceable Available Market (SAM), and Serviceable Obtainable Market (SOM) estimates.',
+        'Queries real-time web intelligence via Tavily to surface industry sizing, growth trajectories (CAGR), and trends.',
     },
     {
-      title: 'Competitor Intelligence',
+      icon: Swords,
+      iconClass: 'text-orange-600 bg-orange-50 border-orange-100',
+      title: 'Real Competitor Intelligence',
       description:
-        'Identifies direct incumbents, indirect substitutes, and evaluates your product’s defensive moats and pricing defensibility.',
+        'Discovers existing market players with live evidence, comparing pricing, strengths, weaknesses, and defensive moats.',
     },
     {
-      title: 'Strategic SWOT Analysis',
+      icon: Grid,
+      iconClass: 'text-purple-600 bg-purple-50 border-purple-100',
+      title: 'Strategic SWOT & Roadmap',
       description:
-        'Compiles an objective, four-quadrant strategic matrix highlighting internal advantages, critical vulnerabilities, and macro threats.',
+        'Synthesizes an objective 4-quadrant SWOT assessment alongside a prioritized 30-to-90-day validation roadmap.',
     },
   ];
 
   const steps = [
     {
       step: '01',
-      title: 'Enter Startup Details',
+      title: 'Describe Your Concept',
       description:
-        'Provide your startup name, core problem, proposed solution, target audience, industry, and business model.',
+        'Share a plain-English summary of the startup idea, target users, or problem you want to solve.',
     },
     {
       step: '02',
-      title: 'Multi-Agent Evaluation',
+      title: 'Sequential Agent Pipeline',
       description:
-        'The validation engine structures the hypothesis and evaluates market viability, demand signals, and feasibility indices.',
+        'The orchestrator runs Idea, Search (Tavily), Market, and Competitor agents with evidence-first reasoning on Groq.',
     },
     {
       step: '03',
-      title: 'Review Consulting Report',
+      title: 'Review Consulting Dossier',
       description:
-        'Receive an executive-grade strategic brief formatted with quantitative scores, SWOT analysis, and prioritized recommendations.',
+        'Inspect competitor profiles, addressable market stats, strategic risks, and actionable recommendations.',
     },
   ];
 
   return (
-    <div className="space-y-16 py-4">
-      {/* Hero Section */}
-      <section className="text-center max-w-3xl mx-auto space-y-6 pt-6 sm:pt-10">
-        <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium">
-          <span>Infosys Springboard Virtual Internship 7.0</span>
-        </div>
+    <div className="space-y-20 py-4 sm:py-8">
+      {/* Hero Section with Interactive Input Card */}
+      <section className="relative">
+        <div className="max-w-4xl mx-auto text-center space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-medium">
+            <Sparkles className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+            <span>Infosys Springboard 7.0 &bull; Powered by Groq LPU & Tavily Search</span>
+          </div>
 
-        <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-tight">
-          AI-Based Startup Idea Validator with Market Analysis Assistance
-        </h1>
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-slate-900 leading-[1.12]">
+            Validate Your Startup Idea with{' '}
+            <span className="text-blue-600">Live Market Intelligence</span>
+          </h1>
 
-        <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
-          An enterprise-grade evaluation platform designed to help founders, evaluators, and accelerators
-          stress-test startup ideas, assess market sizing, analyze competitors, and generate strategic consulting reports.
-        </p>
-
-        <div className="pt-2">
-          <Link to="/validator">
-            <Button variant="primary" className="text-base px-6 py-3 space-x-2">
-              <span>Start Validation</span>
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="space-y-6">
-        <div className="text-center max-w-2xl mx-auto">
-          <h2 className="text-2xl font-bold text-slate-900">Key Capabilities</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Engineered to replace fragmented manual research with structured analysis.
+          <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
+            Turn a raw idea into an evidence-grounded strategic dossier in seconds. Discover real competitors,
+            evaluate TAM/SAM/SOM sizing, and uncover defensible market gaps.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
-          {features.map((feature, idx) => (
-            <Card key={idx} className="p-6">
-              <h3 className="text-base font-semibold text-slate-900 mb-2">{feature.title}</h3>
+        {/* Interactive Hero Input Card */}
+        <div className="max-w-3xl mx-auto mt-10">
+          <IdeaInputCard
+            ideaText={heroIdea}
+            onChangeIdea={setHeroIdea}
+            onSubmit={handleHeroSubmit}
+            compact
+          />
+        </div>
+      </section>
+
+      {/* Capabilities Grid */}
+      <section className="space-y-8 max-w-6xl mx-auto">
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            Built Like a Modern AI Strategy Partner
+          </h2>
+          <p className="text-sm sm:text-base text-slate-600">
+            Every claim is backed by live web evidence and multi-stage agent analysis.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {features.map((feature) => (
+            <Card
+              key={feature.title}
+              title={feature.title}
+              icon={feature.icon}
+              iconClassName={feature.iconClass}
+              className="hover:border-slate-300 transition"
+            >
               <p className="text-sm text-slate-600 leading-relaxed">{feature.description}</p>
             </Card>
           ))}
         </div>
       </section>
 
-      {/* How It Works Section */}
-      <section className="bg-slate-50 border border-slate-200 rounded-xl p-8 sm:p-10 max-w-5xl mx-auto space-y-8">
-        <div className="text-center max-w-2xl mx-auto">
-          <h2 className="text-2xl font-bold text-slate-900">How It Works</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            A simple, three-step methodology for startup feasibility validation.
-          </p>
+      {/* How It Works */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-10 max-w-6xl mx-auto shadow-sm space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-100 pb-6">
+          <div className="space-y-1.5">
+            <h2 className="text-2xl font-bold text-slate-900 tracking-tight">How the Pipeline Works</h2>
+            <p className="text-sm text-slate-600">
+              A transparent, sequential multi-agent workflow built for founders and evaluators.
+            </p>
+          </div>
+          <Link to="/validator" className="flex-shrink-0">
+            <Button variant="secondary" size="sm">
+              <span>Open Full Validator</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Button>
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {steps.map((item, idx) => (
-            <div key={idx} className="bg-white border border-slate-200 rounded-lg p-6 space-y-3">
-              <span className="text-xs font-bold text-blue-600 tracking-wider block">{item.step}</span>
+          {steps.map((item) => (
+            <div
+              key={item.step}
+              className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-6 space-y-3"
+            >
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 tracking-wider">
+                STEP {item.step}
+              </span>
               <h3 className="text-base font-semibold text-slate-900">{item.title}</h3>
               <p className="text-sm text-slate-600 leading-relaxed">{item.description}</p>
             </div>
@@ -115,14 +158,22 @@ export const HomePage = () => {
         </div>
       </section>
 
-      {/* Call to Action */}
-      <section className="text-center py-6">
-        <Link to="/validator">
-          <Button variant="primary" className="text-base px-8 py-3 space-x-2">
-            <span>Start Validation</span>
-            <ArrowRight className="w-4 h-4" />
-          </Button>
-        </Link>
+      {/* Bottom CTA */}
+      <section className="bg-slate-900 text-white rounded-2xl p-8 sm:p-12 max-w-5xl mx-auto text-center space-y-5 shadow-md">
+        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+          Ready to Stress-Test Your Next Idea?
+        </h2>
+        <p className="text-sm sm:text-base text-slate-300 max-w-xl mx-auto">
+          Run your startup concept through our live Groq + Tavily validation pipeline in under a minute.
+        </p>
+        <div className="pt-1">
+          <Link to="/validator">
+            <Button variant="accent" size="lg">
+              <span>Start Validation Now</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Button>
+          </Link>
+        </div>
       </section>
     </div>
   );
