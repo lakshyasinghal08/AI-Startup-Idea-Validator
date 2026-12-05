@@ -1,97 +1,115 @@
 import React from 'react';
+import { Layers, Target, BookOpen, ExternalLink } from 'lucide-react';
 import Card from '@/components/common/Card';
 
 export const AboutPage = () => {
   return (
     <div className="max-w-4xl mx-auto py-4 space-y-8">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-4">
+      <div className="border-b border-slate-200 pb-5 space-y-1.5">
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-          About the Project
+          About the Platform
         </h1>
-        <p className="text-sm sm:text-base text-slate-600 mt-1">
-          Infosys Springboard Virtual Internship 7.0 &bull; Project Overview & Architecture
+        <p className="text-sm sm:text-base text-slate-600">
+          Infosys Springboard Virtual Internship 7.0 &bull; Architecture & Multi-Agent Design
         </p>
       </div>
 
       {/* Main Narrative */}
       <div className="space-y-6">
-        <Card title="Project Motivation" subtitle="Addressing the #1 reason startups fail">
-          <p className="text-sm text-slate-700 leading-relaxed">
-            Over 90% of early-stage startups fail because they build products that lack real market demand.
-            Entrepreneurs and evaluation committees often spend weeks conducting fragmented manual market sizing,
-            subjective competitive scraping, and ad-hoc SWOT evaluations.
-          </p>
-          <p className="text-sm text-slate-700 leading-relaxed mt-3">
-            The <strong>AI-Based Startup Idea Validator with Market Analysis Assistance</strong> is engineered to
-            standardize and accelerate early-stage venture evaluation. By leveraging an ensemble of specialized AI agents
-            and real-time market data retrieval, the platform objectively assesses problem-solution fit, calculates TAM/SAM/SOM,
-            identifies incumbents, and delivers executive-grade consulting dossiers.
-          </p>
+        <Card
+          title="Project Motivation"
+          subtitle="Addressing the primary reason early-stage startups fail"
+          icon={Target}
+          iconClassName="text-rose-600 bg-rose-50 border-rose-100"
+        >
+          <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
+            <p>
+              Over 90% of early-stage startups fail because they build products without verified market demand.
+              Founders and evaluators frequently spend weeks conducting fragmented market sizing, ad-hoc
+              competitor comparisons, and subjective SWOT exercises.
+            </p>
+            <p>
+              The <strong>AI-Based Startup Idea Validator with Market Analysis Assistance</strong> accelerates
+              early-stage evaluation using a coordinated multi-agent pipeline powered by live Tavily web search
+              and high-speed Groq LLM reasoning.
+            </p>
+          </div>
         </Card>
 
-        <Card title="Architectural Foundation" subtitle="Clean Architecture & Modular Design">
-          <div className="space-y-4 text-sm text-slate-700">
-            <div>
-              <h4 className="font-semibold text-slate-900">1. Decoupled Presentation Layer</h4>
-              <p className="text-slate-600 mt-0.5">
-                Built with React 19, Vite, and Tailwind CSS. The interface is deliberately clean, minimal, and responsive,
-                adhering to utility-first principles without unnecessary animations or over-designed graphical elements.
+        <Card
+          title="Architectural Foundation"
+          subtitle="Clean Architecture & Sequential Multi-Agent Orchestration"
+          icon={Layers}
+          iconClassName="text-blue-600 bg-blue-50 border-blue-100"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm text-slate-700">
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-1">
+              <h4 className="font-semibold text-slate-900">1. Presentation Layer</h4>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Built with React 19, Vite, and Tailwind CSS for responsive, accessible desktop and mobile UX
+                deployed on Vercel.
               </p>
             </div>
 
-            <div>
-              <h4 className="font-semibold text-slate-900">2. High-Performance API Gateway</h4>
-              <p className="text-slate-600 mt-0.5">
-                Powered by FastAPI and Uvicorn. Validates requests using Pydantic v2 schemas and enforces consistent
-                RESTful response envelopes across all endpoints.
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-1">
+              <h4 className="font-semibold text-slate-900">2. FastAPI API Gateway</h4>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Powered by FastAPI and Uvicorn on Render, enforcing Pydantic v2 request validation and consistent
+                JSON envelopes.
               </p>
             </div>
 
-            <div>
-              <h4 className="font-semibold text-slate-900">3. Multi-Agent AI Network</h4>
-              <p className="text-slate-600 mt-0.5">
-                Decomposes market evaluation into isolated agent responsibilities: Idea Agent (LLM extraction),
-                Search Agent (Tavily real-time web intelligence), Market Agent (TAM/SAM/SOM sizing), Competitor Agent (landscape & moats),
-                SWOT Agent (4-quadrant strategic matrix), and Report Agent (16-section consulting dossier).
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-1">
+              <h4 className="font-semibold text-slate-900">3. Sequential Multi-Agent Orchestrator</h4>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Coordinates Idea Agent, Search Agent (Tavily), Market Agent, Competitor Agent, SWOT Agent,
+                and Report Synthesis cleanly in sequence.
               </p>
             </div>
 
-            <div>
-              <h4 className="font-semibold text-slate-900">4. Standalone & Zero-Dependency Execution</h4>
-              <p className="text-slate-600 mt-0.5">
-                For Milestone 1, the platform operates completely in-memory with zero database and zero Docker dependencies,
-                ensuring instant startup and universal reproducibility during evaluations.
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-1">
+              <h4 className="font-semibold text-slate-900">4. Evidence-First Guardrails</h4>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Grounds market sizing and competitor profiles in live Tavily web intelligence without fabricated
+                companies or placeholder metrics.
               </p>
             </div>
           </div>
         </Card>
 
-        <Card title="Academic & Internship Context" subtitle="Program Information">
-          <div className="text-sm text-slate-700 space-y-2">
+        <Card
+          title="Program & Source Repository"
+          subtitle="Open Source Engineering Metadata"
+          icon={BookOpen}
+          iconClassName="text-emerald-600 bg-emerald-50 border-emerald-100"
+        >
+          <div className="text-sm text-slate-700 space-y-2.5">
             <p>
-              <strong>Program:</strong> Infosys Springboard Virtual Internship 7.0
+              <strong className="text-slate-900">Program:</strong> Infosys Springboard Virtual Internship 7.0
             </p>
-            <p>
-              <strong>Developer:</strong>{' '}
+            <p className="flex items-center gap-1.5">
+              <strong className="text-slate-900">Project Lead:</strong>
               <a
                 href="https://github.com/lakshyasinghal08"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-600 hover:underline font-medium"
+                className="text-blue-600 hover:underline font-medium inline-flex items-center gap-1"
               >
-                Lakshya Singhal
+                <span>Lakshya Singhal</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             </p>
-            <p>
-              <strong>Repository:</strong>{' '}
+            <p className="flex items-center gap-1.5">
+              <strong className="text-slate-900">Repository:</strong>
               <a
                 href="https://github.com/lakshyasinghal08/AI-Startup-Idea-Validator"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-600 hover:underline font-medium"
+                className="text-blue-600 hover:underline font-medium inline-flex items-center gap-1"
               >
-                lakshyasinghal08/AI-Startup-Idea-Validator
+                <span>lakshyasinghal08/AI-Startup-Idea-Validator</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             </p>
           </div>
