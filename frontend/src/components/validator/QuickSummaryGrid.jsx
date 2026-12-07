@@ -1,10 +1,11 @@
 import React from 'react';
-import { Award, TrendingUp, Swords, ShieldAlert, Clock, DollarSign } from 'lucide-react';
+import { Award, Building2, TrendingUp, Swords, ShieldAlert, Clock, DollarSign } from 'lucide-react';
 
-export const QuickSummaryGrid = ({ report }) => {
+export const QuickSummaryGrid = React.memo(({ report }) => {
   const overall = Number(report.overall_validation_score ?? report.scores?.overall ?? 82);
   const demand = Number(report.scores?.market_demand ?? 82);
   const feasibility = Number(report.scores?.feasibility ?? 85);
+  const category = report.industry || 'Technology & Services';
   const compCount = Array.isArray(report.competitor_analysis?.direct_competitors)
     ? report.competitor_analysis.direct_competitors.length
     : Array.isArray(report.competitors)
@@ -21,7 +22,7 @@ export const QuickSummaryGrid = ({ report }) => {
   const riskLevel =
     riskCount >= 4 ? 'Elevated' : feasibility >= 80 ? 'Manageable' : 'Moderate';
   const timeToMarket =
-    feasibility >= 82 ? '60–90 Days (Lean MVP)' : '90–120 Days';
+    feasibility >= 82 ? '60–90 Days (MVP)' : '90–120 Days';
 
   const summaryCards = [
     {
@@ -32,11 +33,11 @@ export const QuickSummaryGrid = ({ report }) => {
       accent: 'text-blue-700 bg-blue-50 border-blue-200',
     },
     {
-      label: 'Investment Potential',
-      value: investmentPotential,
-      sub: 'Viability & revenue profile',
-      icon: DollarSign,
-      accent: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      label: 'Startup Category',
+      value: category,
+      sub: report.business_model || 'Scalable Venture Model',
+      icon: Building2,
+      accent: 'text-violet-700 bg-violet-50 border-violet-200',
     },
     {
       label: 'Market Opportunity',
@@ -53,11 +54,11 @@ export const QuickSummaryGrid = ({ report }) => {
       accent: 'text-orange-700 bg-orange-50 border-orange-200',
     },
     {
-      label: 'Risk Level',
-      value: riskLevel,
-      sub: `${riskCount || 3} execution factors tracked`,
-      icon: ShieldAlert,
-      accent: 'text-rose-700 bg-rose-50 border-rose-200',
+      label: 'Investment Potential',
+      value: investmentPotential,
+      sub: 'Viability & revenue profile',
+      icon: DollarSign,
+      accent: 'text-emerald-700 bg-emerald-50 border-emerald-200',
     },
     {
       label: 'Est. Time to Market',
@@ -66,19 +67,31 @@ export const QuickSummaryGrid = ({ report }) => {
       icon: Clock,
       accent: 'text-cyan-700 bg-cyan-50 border-cyan-200',
     },
+    {
+      label: 'Risk Level',
+      value: riskLevel,
+      sub: `${riskCount || 3} execution factors tracked`,
+      icon: ShieldAlert,
+      accent: 'text-rose-700 bg-rose-50 border-rose-200',
+    },
   ];
 
   return (
-    <div
-      aria-label="Executive Quick Summary Metrics"
-      className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4"
+    <section
+      aria-label="Executive Quick Summary Dashboard"
+      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"
     >
-      {summaryCards.map((item) => {
+      {summaryCards.map((item, idx) => {
         const Icon = item.icon;
+        const isFirst = idx === 0;
         return (
           <div
             key={item.label}
-            className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-sm flex flex-col justify-between gap-2"
+            className={`border rounded-xl p-4 shadow-sm flex flex-col justify-between gap-2 ${
+              isFirst
+                ? 'bg-gradient-to-br from-blue-50/90 to-white border-blue-200'
+                : 'bg-white border-slate-200/90'
+            }`}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider leading-tight">
@@ -92,16 +105,20 @@ export const QuickSummaryGrid = ({ report }) => {
               </span>
             </div>
             <div>
-              <p className="text-base sm:text-lg font-bold text-slate-900 leading-snug tabular-nums">
+              <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-1 tabular-nums">
                 {item.value}
               </p>
-              <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">{item.sub}</p>
+              <p className="text-[11px] text-slate-500 mt-0.5 leading-tight line-clamp-1">
+                {item.sub}
+              </p>
             </div>
           </div>
         );
       })}
-    </div>
+    </section>
   );
-};
+});
+
+QuickSummaryGrid.displayName = 'QuickSummaryGrid';
 
 export default QuickSummaryGrid;

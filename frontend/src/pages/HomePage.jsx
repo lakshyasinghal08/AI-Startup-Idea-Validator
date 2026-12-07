@@ -1,19 +1,23 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Target, TrendingUp, Swords, Grid, Sparkles } from 'lucide-react';
 import Button from '@/components/common/Button';
 import Card from '@/components/common/Card';
 import IdeaInputCard from '@/components/validator/IdeaInputCard';
+import WritingTipsCard from '@/components/validator/WritingTipsCard';
 
 export const HomePage = () => {
   const navigate = useNavigate();
   const [heroIdea, setHeroIdea] = useState('');
 
-  const handleHeroSubmit = (e) => {
-    e.preventDefault();
-    if (!heroIdea.trim()) return;
-    navigate('/validator', { state: { initialIdea: heroIdea, autoSubmit: true } });
-  };
+  const handleHeroSubmit = useCallback(
+    (e) => {
+      e.preventDefault();
+      if (!heroIdea.trim()) return;
+      navigate('/validator', { state: { initialIdea: heroIdea, autoSubmit: true } });
+    },
+    [heroIdea, navigate]
+  );
 
   const features = [
     {
@@ -61,14 +65,14 @@ export const HomePage = () => {
     },
     {
       step: '03',
-      title: 'Review Consulting Dossier',
+      title: 'Review & Export Dossier',
       description:
-        'Inspect competitor profiles, addressable market stats, strategic risks, and actionable recommendations.',
+        'Inspect competitor matrices, market KPIs, strategic risks, and export as Markdown or PDF.',
     },
   ];
 
   return (
-    <div className="space-y-20 py-4 sm:py-8">
+    <div className="space-y-16 sm:space-y-20 py-4 sm:py-8">
       {/* Hero Section with Interactive Input Card */}
       <section className="relative">
         <div className="max-w-4xl mx-auto text-center space-y-6">
@@ -83,19 +87,20 @@ export const HomePage = () => {
           </h1>
 
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Turn a raw idea into an evidence-grounded strategic dossier in seconds. Discover real competitors,
-            evaluate TAM/SAM/SOM sizing, and uncover defensible market gaps.
+            Turn a raw concept into an evidence-grounded AI strategy dashboard in seconds. Benchmark real
+            competitors, evaluate TAM/SAM/SOM sizing, and uncover defensible market gaps.
           </p>
         </div>
 
         {/* Interactive Hero Input Card */}
-        <div className="max-w-3xl mx-auto mt-10">
+        <div className="max-w-3xl mx-auto mt-10 space-y-6">
           <IdeaInputCard
             ideaText={heroIdea}
             onChangeIdea={setHeroIdea}
             onSubmit={handleHeroSubmit}
             compact
           />
+          <WritingTipsCard compact />
         </div>
       </section>
 
@@ -106,7 +111,7 @@ export const HomePage = () => {
             Built Like a Modern AI Strategy Partner
           </h2>
           <p className="text-sm sm:text-base text-slate-600">
-            Every claim is backed by live web evidence and multi-stage agent analysis.
+            Every claim is grounded in live web evidence and structured multi-stage reasoning.
           </p>
         </div>
 
