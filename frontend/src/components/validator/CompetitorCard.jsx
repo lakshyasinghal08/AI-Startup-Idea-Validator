@@ -24,7 +24,7 @@ const normalizeSourceLink = (source) => {
   return null;
 };
 
-export const CompetitorCard = ({ competitor }) => {
+export const CompetitorCard = React.memo(({ competitor }) => {
   const isObj = typeof competitor === 'object' && competitor !== null;
   const name = isObj ? competitor.name : String(competitor);
   const offering = isObj ? competitor.offering : null;
@@ -139,6 +139,8 @@ export const CompetitorCard = ({ competitor }) => {
       </div>
     </article>
   );
-};
+});
+
+CompetitorCard.displayName = 'CompetitorCard';
 
 export default CompetitorCard;

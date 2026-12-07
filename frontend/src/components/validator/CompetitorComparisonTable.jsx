@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const CompetitorComparisonTable = ({ competitors }) => {
+export const CompetitorComparisonTable = React.memo(({ competitors }) => {
   if (!Array.isArray(competitors) || competitors.length === 0) {
     return null;
   }
@@ -92,6 +92,8 @@ export const CompetitorComparisonTable = ({ competitors }) => {
       </div>
     </div>
   );
-};
+});
+
+CompetitorComparisonTable.displayName = 'CompetitorComparisonTable';
 
 export default CompetitorComparisonTable;

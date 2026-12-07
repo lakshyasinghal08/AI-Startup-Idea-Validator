@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -27,21 +27,12 @@ import Button from '@/components/common/Button';
 import CompetitorCard from '@/components/validator/CompetitorCard';
 import CompetitorComparisonTable from '@/components/validator/CompetitorComparisonTable';
 import QuickSummaryGrid from '@/components/validator/QuickSummaryGrid';
+import ReportNavigation from '@/components/validator/ReportNavigation';
 import {
   copyReportToClipboard,
   downloadMarkdownFile,
   printOrSaveAsPdf,
 } from '@/utils/exportReport';
-
-const REPORT_SECTIONS = [
-  { id: 'report-overview', label: 'Overview', icon: Compass },
-  { id: 'report-market', label: 'Market', icon: TrendingUp },
-  { id: 'report-competitors', label: 'Competitors', icon: Swords },
-  { id: 'report-swot', label: 'SWOT', icon: Grid },
-  { id: 'report-recommendations', label: 'Recommendations', icon: CheckSquare },
-  { id: 'report-risks', label: 'Risks', icon: ShieldAlert },
-  { id: 'report-conclusion', label: 'Conclusion', icon: Award },
-];
 
 const RECOMMENDATION_ICONS = [Compass, Rocket, Target, TrendingUp];
 
@@ -64,37 +55,7 @@ const parseMetricDisplay = (rawText) => {
 };
 
 export const ReportView = ({ report, onReset }) => {
-  const [activeSection, setActiveSection] = useState('report-overview');
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0) {
-          setActiveSection(visible[0].target.id);
-        }
-      },
-      { rootMargin: '-20% 0px -65% 0px', threshold: 0.05 }
-    );
-
-    REPORT_SECTIONS.forEach((sec) => {
-      const el = document.getElementById(sec.id);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
-  }, [report]);
-
-  const scrollToSection = (id) => {
-    setActiveSection(id);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
 
   const handleCopy = async () => {
     try {
@@ -115,17 +76,27 @@ export const ReportView = ({ report, onReset }) => {
   };
 
   const overallScore = report.overall_validation_score || report.scores?.overall || 82.0;
-  const directCompetitors =
-    report.competitor_analysis?.direct_competitors?.length > 0
-      ? report.competitor_analysis.direct_competitors
-      : Array.isArray(report.competitors)
-      ? report.competitors
-      : [];
 
-  const tamInfo = parseMetricDisplay(report.market_analysis?.tam || report.market_potential?.tam);
-  const samInfo = parseMetricDisplay(report.market_analysis?.sam || report.market_potential?.sam);
-  const somInfo = parseMetricDisplay(report.market_analysis?.som || report.market_potential?.som);
-  const cagrInfo = parseMetricDisplay(report.market_analysis?.cagr || report.market_potential?.cagr);
+  const directCompetitors = useMemo(() => {
+    if (report.competitor_analysis?.direct_competitors?.length > 0) {
+      return report.competitor_analysis.direct_competitors;
+    }
+    return Array.isArray(report.competitors) ? report.competitors : [];
+  }, [report]);
+
+  const marketMetrics = useMemo(() => {
+    const tamInfo = parseMetricDisplay(report.market_analysis?.tam || report.market_potential?.tam);
+    const samInfo = parseMetricDisplay(report.market_analysis?.sam || report.market_potential?.sam);
+    const somInfo = parseMetricDisplay(report.market_analysis?.som || report.market_potential?.som);
+    const cagrInfo = parseMetricDisplay(report.market_analysis?.cagr || report.market_potential?.cagr);
+
+    return [
+      { label: 'TAM • Total Addressable Market', info: tamInfo, style: 'bg-slate-50 border-slate-200 text-slate-900' },
+      { label: 'SAM • Serviceable Available Market', info: samInfo, style: 'bg-slate-50 border-slate-200 text-slate-900' },
+      { label: 'SOM • Serviceable Obtainable Market', info: somInfo, style: 'bg-blue-50/70 border-blue-200 text-blue-900' },
+      { label: 'CAGR • Compound Annual Growth Rate', info: cagrInfo, style: 'bg-emerald-50/70 border-emerald-200 text-emerald-900' },
+    ];
+  }, [report]);
 
   return (
     <div className="space-y-6">
@@ -204,71 +175,16 @@ export const ReportView = ({ report, onReset }) => {
         </div>
       </div>
 
-      {/* Quick Summary Dashboard Cards */}
+      {/* Executive Quick Summary Dashboard */}
       <QuickSummaryGrid report={report} />
 
-      {/* Mobile/Tablet Sticky Navigation Strip */}
-      <nav
-        aria-label="Report Sections Navigation"
-        className="lg:hidden sticky top-16 z-30 -mx-4 px-4 py-2.5 bg-slate-50/95 backdrop-blur-md border-b border-slate-200 overflow-x-auto no-print"
-      >
-        <div className="flex items-center gap-1.5 min-w-max">
-          {REPORT_SECTIONS.map((sec) => {
-            const Icon = sec.icon;
-            const isActive = activeSection === sec.id;
-            return (
-              <button
-                key={sec.id}
-                type="button"
-                onClick={() => scrollToSection(sec.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                  isActive
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{sec.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Mobile/Tablet Sticky Navigation */}
+      <ReportNavigation variant="mobile" />
 
       {/* Main Layout: Sticky Left Sidebar + Content */}
       <div className="flex flex-col lg:flex-row gap-8 items-start">
-        {/* Desktop Sticky Left Sidebar */}
-        <aside className="hidden lg:block w-56 flex-shrink-0 sticky top-24 no-print">
-          <nav
-            aria-label="Report Table of Contents"
-            className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-sm space-y-1"
-          >
-            <p className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Navigation
-            </p>
-            {REPORT_SECTIONS.map((sec) => {
-              const Icon = sec.icon;
-              const isActive = activeSection === sec.id;
-              return (
-                <button
-                  key={sec.id}
-                  type="button"
-                  onClick={() => scrollToSection(sec.id)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                    isActive
-                      ? 'bg-blue-50 text-blue-700 font-semibold'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                  <span>{sec.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
+        <ReportNavigation variant="desktop" />
 
-        {/* Report Body Sections */}
         <div className="flex-1 min-w-0 space-y-6 w-full">
           {/* 1. OVERVIEW */}
           <div id="report-overview" className="space-y-6 scroll-mt-24">
@@ -380,15 +296,9 @@ export const ReportView = ({ report, onReset }) => {
                     'Qualitative market analysis indicates expanding demand.'}
                 </p>
 
-                {/* Highlighted Metric Cards: TAM / SAM / SOM / CAGR */}
                 {report.market_analysis && (report.market_analysis.tam || report.market_potential?.tam) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {[
-                      { label: 'TAM • Total Addressable Market', info: tamInfo, style: 'bg-slate-50 border-slate-200 text-slate-900' },
-                      { label: 'SAM • Serviceable Available Market', info: samInfo, style: 'bg-slate-50 border-slate-200 text-slate-900' },
-                      { label: 'SOM • Serviceable Obtainable Market', info: somInfo, style: 'bg-blue-50/70 border-blue-200 text-blue-900' },
-                      { label: 'CAGR • Compound Annual Growth Rate', info: cagrInfo, style: 'bg-emerald-50/70 border-emerald-200 text-emerald-900' },
-                    ].map((metric) => (
+                    {marketMetrics.map((metric) => (
                       <div key={metric.label} className={`border rounded-xl p-4 space-y-2 ${metric.style}`}>
                         <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">
                           {metric.label}
@@ -406,7 +316,6 @@ export const ReportView = ({ report, onReset }) => {
                   </div>
                 )}
 
-                {/* Key Trends */}
                 <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4 space-y-2.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
                     Dominant Market Trends
@@ -437,7 +346,6 @@ export const ReportView = ({ report, onReset }) => {
               iconClassName="text-orange-600 bg-orange-50 border-orange-100"
             >
               <div className="space-y-6">
-                {/* Cards Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {directCompetitors.length > 0 ? (
                     directCompetitors.map((c, idx) => <CompetitorCard key={idx} competitor={c} />)
@@ -448,10 +356,8 @@ export const ReportView = ({ report, onReset }) => {
                   )}
                 </div>
 
-                {/* Comparison Matrix Table underneath */}
                 <CompetitorComparisonTable competitors={directCompetitors} />
 
-                {/* Market Gap & Defensive Moats */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                   <div className="bg-blue-50/50 border border-blue-200/70 rounded-xl p-4 space-y-2">
                     <h4 className="text-xs font-bold text-blue-800 uppercase tracking-wider">
@@ -549,7 +455,7 @@ export const ReportView = ({ report, onReset }) => {
             </Card>
           </div>
 
-          {/* 5. RECOMMENDATIONS (Actionable Cards with Icons) */}
+          {/* 5. RECOMMENDATIONS */}
           <div id="report-recommendations" className="scroll-mt-24">
             <Card
               title="Strategic Recommendations"
@@ -621,7 +527,7 @@ export const ReportView = ({ report, onReset }) => {
             </Card>
           </div>
 
-          {/* 7. OVERALL SCORE & FINAL CONCLUSION */}
+          {/* 7. OVERALL SCORE & CONCLUSION */}
           <div id="report-conclusion" className="space-y-6 scroll-mt-24">
             <Card
               title="Overall Score Breakdown"
