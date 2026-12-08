@@ -1,17 +1,25 @@
+"""Manual smoke test script for LLMService completion and structured JSON generation.
+
+Run manually with real API credentials configured in `.env`:
+    python backend/tests/manual/test_llm_manual.py
+"""
+
 import asyncio
 import os
 import sys
 
-# Ensure backend directory is in sys.path
+# Ensure backend directory is in sys.path regardless of invocation working directory
 _current_dir = os.path.dirname(os.path.abspath(__file__))
-if _current_dir not in sys.path:
-    sys.path.insert(0, _current_dir)
+_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
+if _backend_dir not in sys.path:
+    sys.path.insert(0, _backend_dir)
 
 from app.services.llm_service import LLMService
 
 
-async def main():
-    llm = LLMService(provider="gemini")
+async def main() -> None:
+    """Execute manual completion and structured JSON checks against the configured provider."""
+    llm = LLMService()
 
     # Test normal text generation
     response = await llm.generate_completion(
