@@ -258,3 +258,93 @@ class CompetitorAgentOutput(BaseModel):
     unique_opportunities: list[str] = Field(default_factory=list)
     comparison_summary: str | None = None
 
+
+# ==============================================================================
+# Milestone 3 Preparation Contracts (Output Schemas for Planned Agents)
+# ==============================================================================
+
+class SWOTRiskOutput(BaseModel):
+    """Contract for SWOT & Risk Analysis Agent."""
+    strengths: list[str] = Field(default_factory=list)
+    weaknesses: list[str] = Field(default_factory=list)
+    opportunities: list[str] = Field(default_factory=list)
+    threats: list[str] = Field(default_factory=list)
+    business_risks: list[str] = Field(default_factory=list)
+    technical_risks: list[str] = Field(default_factory=list)
+    market_risks: list[str] = Field(default_factory=list)
+    regulatory_risks: list[str] = Field(default_factory=list)
+    risk_severity: dict[str, str] | str = Field(default="Moderate")
+    risk_mitigation_recommendations: list[str] = Field(default_factory=list)
+    overall_strategic_summary: str = Field(default="")
+
+
+class MVPFeatureItem(BaseModel):
+    """Single prioritized MVP feature recommendation with upstream reasoning."""
+    name: str
+    description: str
+    reasoning: str
+    priority: str = Field(
+        default="Must Have",
+        description="Must Have | Should Have | Could Have | Won't Have",
+    )
+    implementation_effort: str = Field(default="Medium", description="Low | Medium | High")
+
+
+class MVPTechStackItem(BaseModel):
+    """Single recommended technology stack choice with engineering reasoning."""
+    layer: str = Field(description="Frontend | Backend | AI / ML | Database | Infrastructure")
+    technology: str
+    reasoning: str
+
+
+class MVPDevelopmentPhase(BaseModel):
+    """Ordered build phase inside the recommended MVP development priority."""
+    phase: str
+    focus: str
+    reasoning: str
+
+
+class MVPValidationMetric(BaseModel):
+    """Quantifiable KPI used to validate early MVP traction."""
+    metric: str
+    target: str
+    reasoning: str
+
+
+class MVPSuccessCriterion(BaseModel):
+    """Clear go/no-go benchmark determining MVP validation success."""
+    criterion: str
+    reasoning: str
+
+
+class MVPRecommendationOutput(BaseModel):
+    """Strongly-typed contract for MVP Feature Recommendation Agent."""
+    core_value_proposition: str
+    must_have_features: list[MVPFeatureItem] = Field(default_factory=list)
+    should_have_features: list[MVPFeatureItem] = Field(default_factory=list)
+    could_have_features: list[MVPFeatureItem] = Field(default_factory=list)
+    wont_have_features: list[MVPFeatureItem] = Field(default_factory=list)
+    recommended_development_priority: list[MVPDevelopmentPhase] = Field(default_factory=list)
+    suggested_tech_stack: list[MVPTechStackItem] = Field(default_factory=list)
+    estimated_mvp_timeline: str = Field(default="6-8 weeks")
+    validation_metrics: list[MVPValidationMetric] = Field(default_factory=list)
+    success_criteria: list[MVPSuccessCriterion] = Field(default_factory=list)
+
+
+class GoToMarketStrategyOutput(BaseModel):
+    """Contract for Milestone 3 Go-To-Market Strategy Agent."""
+    beachhead_segment: str
+    positioning_statement: str
+    acquisition_channels: list[dict[str, str]] = Field(default_factory=list)
+    pricing_strategy: str
+    launch_phases: list[dict[str, Any]] = Field(default_factory=list)
+    key_kpis: list[str] = Field(default_factory=list)
+
+
+class ConversationalAdvisorOutput(BaseModel):
+    """Contract for Milestone 3 Conversational Advisor follow-up turns."""
+    answer: str
+    referenced_sections: list[str] = Field(default_factory=list)
+    actionable_next_steps: list[str] = Field(default_factory=list)
+    follow_up_prompts: list[str] = Field(default_factory=list)
+

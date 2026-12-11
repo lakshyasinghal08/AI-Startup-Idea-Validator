@@ -32,7 +32,7 @@ class ReportAgent:
         search_snippets: list[dict[str, Any]] | None = None,
         market_data: dict[str, Any] | None = None,
         competitor_data: dict[str, Any] | None = None,
-        swot_data: dict[str, list[str]] | None = None,
+        swot_data: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """
         Compiles the 16-section consulting report from all agent findings.
@@ -83,29 +83,41 @@ class ReportAgent:
                 "Accelerated time-to-value delivering domain-specific intelligence without costly onboarding.",
             ]
 
-        # SWOT defaults
-        s_data = swot_data or {
-            "strengths": [
-                f"Laser-focused value proposition resolving acute friction for {customers}",
-                f"Favorable unit economics supported by a {business_model} architecture",
-                "Lightweight, agile technical foundation enabling rapid product iteration",
-            ],
-            "weaknesses": [
-                "Early brand obscurity requiring focused initial proof-of-work case studies",
-                "Distribution reliance on early organic referral loops and content marketing",
-                "Continuous requirement for domain benchmarking and quality calibration",
-            ],
-            "opportunities": [
-                f"Strong macroeconomic tailwinds expanding across the {industry} sector",
-                "B2B enterprise cohort licensing and institutional partnerships",
-                "Integration with mainstream productivity ecosystems and workflow suites",
-            ],
-            "threats": [
-                "Feature bundling by capitalized platform incumbents",
-                "Pricing resistance among cost-sensitive early customer cohorts",
-                "Long-term user retention friction if engagement habits are not cemented early",
-            ],
-        }
+        # SWOT matrix (strict 4 quadrants with graceful fallback if SWOTAgent failed)
+        has_valid_swot = (
+            isinstance(swot_data, dict)
+            and any(swot_data.get(q) for q in ("strengths", "weaknesses", "opportunities", "threats"))
+        )
+        if has_valid_swot and swot_data is not None:
+            s_data = {
+                "strengths": list(swot_data.get("strengths") or []),
+                "weaknesses": list(swot_data.get("weaknesses") or []),
+                "opportunities": list(swot_data.get("opportunities") or []),
+                "threats": list(swot_data.get("threats") or []),
+            }
+        else:
+            s_data = {
+                "strengths": [
+                    f"Focused value proposition resolving acute friction for {customers}",
+                    f"Favorable unit economics supported by a {business_model} architecture",
+                    "Lightweight, agile technical foundation enabling rapid product iteration",
+                ],
+                "weaknesses": [
+                    "Early brand obscurity requiring focused initial proof-of-work case studies",
+                    "Distribution reliance on early organic referral loops and content marketing",
+                    "Continuous requirement for domain benchmarking and quality calibration",
+                ],
+                "opportunities": [
+                    f"Strong macroeconomic tailwinds expanding across the {industry} sector",
+                    "B2B enterprise cohort licensing and institutional partnerships",
+                    "Integration with mainstream productivity ecosystems and workflow suites",
+                ],
+                "threats": [
+                    "Feature bundling by capitalized platform incumbents",
+                    "Pricing resistance among cost-sensitive early customer cohorts",
+                    "Long-term user retention friction if engagement habits are not cemented early",
+                ],
+            }
 
         # Market Research qualitative synthesis grounded in search results
         if search_snippets and len(search_snippets) > 0:
@@ -130,25 +142,41 @@ class ReportAgent:
             "Demand for transparent benchmarking, real-time analytics, and quantifiable ROI metrics.",
         ]
 
-        # Opportunities & Risks
-        opportunities = [
-            f"Beachhead expansion: Capitalize on initial {industry} beachhead via viral referral loops.",
-            "Enterprise cohort licensing: Expand into institutional accounts with multi-seat subscriptions.",
-            "Data network effects: Aggregate proprietary workflow telemetry to unlock predictive insights.",
-            "Ecosystem integrations: Partner with complementary software suites to accelerate distribution.",
-        ]
+        # Opportunities & Risks (sourced from SWOTAgent & MarketAgent when available)
+        raw_opportunities = (
+            (swot_data.get("opportunities") if isinstance(swot_data, dict) else None)
+            or (market_data.get("opportunities") if isinstance(market_data, dict) else None)
+            or [
+                f"Beachhead expansion: Capitalize on initial {industry} beachhead via viral referral loops.",
+                "Enterprise cohort licensing: Expand into institutional accounts with multi-seat subscriptions.",
+                "Data network effects: Aggregate proprietary workflow telemetry to unlock predictive insights.",
+                "Ecosystem integrations: Partner with complementary software suites to accelerate distribution.",
+            ]
+        )
+        opportunities = list(raw_opportunities)
 
-        risks = [
+        combined_swot_risks: list[str] = []
+        if isinstance(swot_data, dict):
+            for risk_key in ("business_risks", "technical_risks", "market_risks", "regulatory_risks"):
+                for item in swot_data.get(risk_key) or []:
+                    if isinstance(item, str) and item.strip() and item not in combined_swot_risks:
+                        combined_swot_risks.append(item.strip())
+
+        risks = combined_swot_risks[:6] if combined_swot_risks else [
             "Customer Acquisition Friction: Escalating digital CAC without organic viral or content loops.",
             "Incumbent Bundling: Legacy platforms releasing baseline automated features as free additions.",
             "User Retention / Churn: Risk of drop-off once initial user milestones are achieved.",
             "API & Infrastructure Dependency: Vulnerability to upstream provider rate limits or pricing adjustments.",
         ]
 
-        # Recommendations tailored to idea
+        # Recommendations tailored to idea & risk mitigations
         rec_list = []
         if competitor_data and competitor_data.get("recommendation"):
             rec_list.append(f"Strategic Positioning: {competitor_data['recommendation']}")
+        if isinstance(swot_data, dict):
+            for mitigation in (swot_data.get("risk_mitigation_recommendations") or [])[:2]:
+                if isinstance(mitigation, str) and mitigation.strip():
+                    rec_list.append(f"Risk Mitigation: {mitigation.strip()}")
 
         rec_list.extend([
             f"Phase 1 (Days 1-30): Conduct 25 focused user discovery sessions with {customers} to validate willingness-to-pay.",
@@ -276,11 +304,20 @@ class ReportAgent:
         )
 
         # 16. Final Conclusion
+        swot_summary = (
+            swot_data.get("overall_strategic_summary", "").strip()
+            if isinstance(swot_data, dict)
+            else ""
+        )
         final_conclusion = (
-            f"Strategic Verdict: Highly Viable with Clear Execution Roadmap. '{name}' represents a compelling venture "
-            f"opportunity within the {industry} sector. It demonstrates authentic problem-solution alignment and defensible moats. "
-            f"By executing a disciplined, product-led go-to-market strategy, prioritizing customer retention over broad marketing spend, "
-            f"and leveraging {business_model} economics, the venture is well-positioned to achieve commercial sustainability."
+            swot_summary
+            if swot_summary
+            else (
+                f"Strategic Verdict: Highly Viable with Clear Execution Roadmap. '{name}' represents a compelling venture "
+                f"opportunity within the {industry} sector. It demonstrates authentic problem-solution alignment and defensible moats. "
+                f"By executing a disciplined, product-led go-to-market strategy, prioritizing customer retention over broad marketing spend, "
+                f"and leveraging {business_model} economics, the venture is well-positioned to achieve commercial sustainability."
+            )
         )
 
         return {

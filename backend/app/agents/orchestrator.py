@@ -35,8 +35,11 @@ if _backend_dir not in sys.path:
 from app.agents.competitor_agent import CompetitorAgent, competitor_agent
 from app.agents.idea_agent import IdeaAgent, idea_agent
 from app.agents.market_agent import MarketAgent, market_agent
+from app.agents.mvp_agent import MVPRecommendationAgent, mvp_agent
 from app.agents.search_agent import SearchAgent, search_agent
+from app.agents.swot_agent import SWOTAgent, swot_agent
 from app.core.logging import logger
+from app.schemas.idea_schema import MVPRecommendationOutput
 from app.services.llm_service import LLMConfigurationError
 from app.services.tavily_service import TavilyConfigurationError
 
@@ -65,7 +68,13 @@ class PipelineContext:
     search_results: list[dict[str, Any]] = field(default_factory=list)
     market_analysis: dict[str, Any] = field(default_factory=dict)
     competitor_analysis: dict[str, Any] = field(default_factory=dict)
+    # Milestone 3 extensible context slots
+    swot_analysis: dict[str, Any] = field(default_factory=dict)
+    mvp_recommendations: MVPRecommendationOutput | None = None
+    gtm_strategy: dict[str, Any] = field(default_factory=dict)
+    advisor_context: dict[str, Any] = field(default_factory=dict)
     extra_results: dict[str, Any] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
     stage_timings: dict[str, float] = field(default_factory=dict)
     total_execution_time: float = 0.0
 
@@ -91,12 +100,16 @@ class ValidationOrchestrator:
         search_agent_instance: SearchAgent | None = None,
         market_agent_instance: MarketAgent | None = None,
         competitor_agent_instance: CompetitorAgent | None = None,
+        swot_agent_instance: SWOTAgent | None = None,
+        mvp_agent_instance: MVPRecommendationAgent | None = None,
         extra_stages: list[PipelineStage] | None = None,
     ):
         self.idea_agent = idea_agent_instance or idea_agent
         self.search_agent = search_agent_instance or search_agent
         self.market_agent = market_agent_instance or market_agent
         self.competitor_agent = competitor_agent_instance or competitor_agent
+        self.swot_agent = swot_agent_instance or swot_agent
+        self.mvp_agent = mvp_agent_instance or mvp_agent
         self._extra_stages: list[PipelineStage] = list(extra_stages or [])
 
     def register_stage(
@@ -209,13 +222,20 @@ class ValidationOrchestrator:
         except Exception as exc:
             duration = round(time.perf_counter() - stage_start, 3)
             context.stage_timings[stage_name] = duration
-            logger.error("[Orchestrator] %s Failed after %.2fs: %s", stage_name, duration, exc)
             if critical:
+                logger.error("[Orchestrator] %s Failed after %.2fs: %s", stage_name, duration, exc)
                 raise OrchestrationError(
                     stage=stage_name,
                     status_code=default_status_code,
                     detail=f"{error_prefix}: {exc!s}",
                 ) from exc
+            logger.warning(
+                "[Orchestrator] Non-critical stage '%s' failed after %.2fs (%s); continuing pipeline.",
+                stage_name,
+                duration,
+                exc,
+            )
+            context.warnings.append(f"{stage_name} failed and was skipped: {exc!s}")
             return None
 
         duration = round(time.perf_counter() - stage_start, 3)
@@ -313,7 +333,43 @@ class ValidationOrchestrator:
             competitor_analysis if isinstance(competitor_analysis, dict) else {}
         )
 
-        # Extensible Milestone 3+ downstream stages (SWOT, Report, etc. when registered)
+        # Stage 5: SWOT & Risk Analysis Agent (Non-critical: preserves graceful fallback)
+        swot_analysis = self._execute_stage(
+            stage_name="SWOT Agent",
+            operation=lambda: self.swot_agent.execute(
+                context.consolidated_idea,
+                context.market_analysis,
+                context.competitor_analysis,
+            ),
+            context=context,
+            critical=False,
+            error_prefix="SWOT analysis failed",
+            default_status_code=500,
+        )
+        context.swot_analysis = swot_analysis if isinstance(swot_analysis, dict) else {}
+
+        # Stage 6: MVP Feature Recommendation Agent (Non-critical: preserves graceful fallback)
+        mvp_recommendations = self._execute_stage(
+            stage_name="MVP Recommendation",
+            operation=lambda: self.mvp_agent.execute(
+                context.consolidated_idea,
+                market_data=context.market_analysis,
+                competitor_data=context.competitor_analysis,
+                swot_data=context.swot_analysis,
+            ),
+            context=context,
+            critical=False,
+            error_prefix="MVP recommendation failed",
+            default_status_code=500,
+        )
+        if isinstance(mvp_recommendations, MVPRecommendationOutput):
+            context.mvp_recommendations = mvp_recommendations
+        elif isinstance(mvp_recommendations, dict) and mvp_recommendations:
+            context.mvp_recommendations = MVPRecommendationOutput.model_validate(mvp_recommendations)
+        else:
+            context.mvp_recommendations = None
+
+        # Extensible Milestone 3+ downstream stages (when registered)
         for stage in self._extra_stages:
             def _run_extra(target_stage: PipelineStage = stage) -> Any:
                 return target_stage.handler(context)
@@ -342,6 +398,9 @@ class ValidationOrchestrator:
             "search_results": context.search_results,
             "market_analysis": context.market_analysis,
             "competitor_analysis": context.competitor_analysis,
+            "swot_analysis": context.swot_analysis,
+            "mvp_recommendations": context.mvp_recommendations,
+            "warnings": context.warnings,
             "extra_results": context.extra_results,
             "stage_timings": context.stage_timings,
             "total_execution_time": context.total_execution_time,

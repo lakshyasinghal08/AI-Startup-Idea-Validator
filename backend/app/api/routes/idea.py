@@ -23,6 +23,7 @@ if _backend_dir not in sys.path:
 from app.agents.competitor_agent import competitor_agent
 from app.agents.idea_agent import idea_agent
 from app.agents.market_agent import market_agent
+from app.agents.mvp_agent import mvp_agent
 from app.agents.orchestrator import OrchestrationError, ValidationOrchestrator
 from app.agents.report_agent import report_agent
 from app.agents.search_agent import search_agent
@@ -48,6 +49,8 @@ pipeline_orchestrator = ValidationOrchestrator(
     search_agent_instance=search_agent,
     market_agent_instance=market_agent,
     competitor_agent_instance=competitor_agent,
+    swot_agent_instance=swot_agent,
+    mvp_agent_instance=mvp_agent,
 )
 
 
@@ -98,8 +101,8 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         "monetization_model": payload.monetization_model,
     }
 
-    # Execute Milestone 2 sequential multi-agent pipeline through the Orchestrator:
-    # Idea Agent -> Search Agent -> Market Agent -> Competitor Agent
+    # Execute sequential multi-agent pipeline through the Orchestrator:
+    # Idea Agent -> Search Agent -> Market Agent -> Competitor Agent -> SWOT Agent -> MVP Recommendation
     try:
         orchestrated = pipeline_orchestrator.run(
             raw_idea=raw_idea,
@@ -124,13 +127,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
     search_snippets = orchestrated["search_results"]
     market_data = orchestrated["market_analysis"]
     competitor_data = orchestrated["competitor_analysis"]
-
-    # Step 5: SWOT Analysis Agent (Existing downstream enrichment)
-    try:
-        swot_data = swot_agent.execute(consolidated_idea, market_data, competitor_data)
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"[IdeaRoute] SWOTAgent execution error: {e}. Using fallback.")
-        swot_data = {}
+    swot_data = orchestrated.get("swot_analysis") or {}
 
     # Step 6: Report Synthesis Agent (16 Sections)
     report_dict = report_agent.compile_report(
