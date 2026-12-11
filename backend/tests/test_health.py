@@ -30,6 +30,8 @@ from app.schemas.idea_schema import (
     IdeaValidationResponse,
     MarketSearchRequest,
     MarketSearchResponse,
+    MVPFeatureItem,
+    MVPRecommendationOutput,
 )
 from fastapi import HTTPException
 
@@ -96,6 +98,38 @@ MOCK_COMPETITOR_DATA = {
     "comparison_summary": "CleanRoute provides specialized carbon-optimized routing.",
 }
 
+MOCK_SWOT_DATA = {
+    "strengths": ["AI-driven carbon optimization tailored for freight fleets"],
+    "weaknesses": ["Early brand recognition relative to Route4Me"],
+    "opportunities": ["Affordable emissions compliance reporting across growing green logistics"],
+    "threats": ["Established telematics incumbents bundling basic route optimization"],
+    "business_risks": ["Long enterprise fleet procurement sales cycles"],
+    "technical_risks": ["IoT cold chain telemetry reliability across dead zones"],
+    "market_risks": ["Price sensitivity among small regional freight operators"],
+    "regulatory_risks": ["Evolving regional fleet emissions audit standards"],
+    "risk_severity": {
+        "business_risk": "Medium",
+        "technical_risk": "Medium",
+        "market_risk": "Medium",
+        "regulatory_risk": "Low",
+    },
+    "risk_mitigation_recommendations": ["Launch 60-day fuel savings pilot with mid-sized fleets"],
+    "overall_strategic_summary": "CleanRoute AI shows strong differentiation if pilot ROI is demonstrated early.",
+}
+
+MOCK_MVP_DATA = MVPRecommendationOutput(
+    core_value_proposition="Automated emissions-aware fleet routing for regional freight dispatchers.",
+    must_have_features=[
+        MVPFeatureItem(
+            name="Carbon-Aware Route Optimizer",
+            description="Computes lowest-fuel freight paths across multi-stop dispatches.",
+            reasoning="Directly addresses freight emissions mandates while proving immediate fuel ROI.",
+            priority="Must Have",
+            implementation_effort="Medium",
+        )
+    ],
+)
+
 
 class TestHealthAndRoutes(unittest.TestCase):
     """
@@ -112,12 +146,14 @@ class TestHealthAndRoutes(unittest.TestCase):
         self.assertIn("version", result)
         self.assertIn("timestamp", result)
 
+    @patch("app.api.routes.idea.mvp_agent.execute", return_value=MOCK_MVP_DATA)
+    @patch("app.api.routes.idea.swot_agent.execute", return_value=MOCK_SWOT_DATA)
     @patch("app.api.routes.idea.competitor_agent.execute", return_value=MOCK_COMPETITOR_DATA)
     @patch("app.api.routes.idea.market_agent.execute", return_value=MOCK_MARKET_DATA)
     @patch("app.api.routes.idea.llm_service.is_configured", return_value=True)
     @patch("app.api.routes.idea.idea_agent.extract_idea", return_value=MOCK_EXTRACTED_IDEA)
     @patch("app.api.routes.idea.search_agent.execute", return_value=MOCK_SEARCH_RESULTS)
-    def test_idea_validation_controller(self, mock_search, mock_extract, mock_config, mock_market, mock_comp):
+    def test_idea_validation_controller(self, mock_search, mock_extract, mock_config, mock_market, mock_comp, mock_swot, mock_mvp):
         """Verify POST /api/v1/idea/validate processes valid payload and returns structured SWOT."""
         request_payload = IdeaCreateRequest(
             title="CleanRoute AI",
@@ -141,12 +177,14 @@ class TestHealthAndRoutes(unittest.TestCase):
         self.assertGreater(len(response.data.swot.threats), 0)
         self.assertIn("tam", response.data.market_sizing)
 
+    @patch("app.api.routes.idea.mvp_agent.execute", return_value=MOCK_MVP_DATA)
+    @patch("app.api.routes.idea.swot_agent.execute", return_value=MOCK_SWOT_DATA)
     @patch("app.api.routes.idea.competitor_agent.execute", return_value=MOCK_COMPETITOR_DATA)
     @patch("app.api.routes.idea.market_agent.execute", return_value=MOCK_MARKET_DATA)
     @patch("app.api.routes.idea.idea_agent.extract_idea", return_value=MOCK_EXTRACTED_IDEA)
     @patch("app.api.routes.idea.search_agent.execute", return_value=MOCK_SEARCH_RESULTS)
     @patch("app.api.routes.idea.llm_service.is_configured", return_value=True)
-    def test_single_input_idea_validation(self, mock_config, mock_search, mock_extract, mock_market, mock_comp):
+    def test_single_input_idea_validation(self, mock_config, mock_search, mock_extract, mock_market, mock_comp, mock_swot, mock_mvp):
         """Verify POST /api/v1/idea/validate processes single raw text input."""
         payload = IdeaCreateRequest(
             idea="I want to build an AI platform that helps students prepare for interviews."
@@ -245,12 +283,14 @@ def test_pytest_health():
     assert data["status"] == "healthy"
     assert "version" in data
 
+@patch("app.api.routes.idea.mvp_agent.execute", return_value=MOCK_MVP_DATA)
+@patch("app.api.routes.idea.swot_agent.execute", return_value=MOCK_SWOT_DATA)
 @patch("app.api.routes.idea.competitor_agent.execute", return_value=MOCK_COMPETITOR_DATA)
 @patch("app.api.routes.idea.market_agent.execute", return_value=MOCK_MARKET_DATA)
 @patch("app.api.routes.idea.idea_agent.extract_idea", return_value=MOCK_EXTRACTED_IDEA)
 @patch("app.api.routes.idea.search_agent.execute", return_value=MOCK_SEARCH_RESULTS)
 @patch("app.api.routes.idea.llm_service.is_configured", return_value=True)
-def test_pytest_idea_validation(mock_config, mock_search, mock_extract, mock_market, mock_comp):
+def test_pytest_idea_validation(mock_config, mock_search, mock_extract, mock_market, mock_comp, mock_swot, mock_mvp):
     """Pytest hook for idea validation endpoint verification."""
     payload = IdeaCreateRequest(
         title="EcoLogix Cargo",

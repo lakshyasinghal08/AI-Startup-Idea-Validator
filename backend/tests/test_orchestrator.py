@@ -8,6 +8,14 @@ from app.agents.orchestrator import (
     PipelineContext,
     ValidationOrchestrator,
 )
+from app.schemas.idea_schema import (
+    MVPDevelopmentPhase,
+    MVPFeatureItem,
+    MVPRecommendationOutput,
+    MVPSuccessCriterion,
+    MVPTechStackItem,
+    MVPValidationMetric,
+)
 from app.services.tavily_service import TavilyConfigurationError
 
 MOCK_IDEA_OUTPUT = {
@@ -53,6 +61,66 @@ MOCK_COMPETITOR_OUTPUT = {
     "unique_opportunities": ["Campus licensing"],
 }
 
+MOCK_SWOT_OUTPUT = {
+    "strengths": ["Personalized AI mock interview feedback loop"],
+    "weaknesses": ["Zero institutional credibility compared to Interviewing.io"],
+    "opportunities": ["Partner with university career centers across $4.5B SAM"],
+    "threats": ["Established platforms bundling AI mock interviews"],
+    "business_risks": ["High student churn after job placement"],
+    "technical_risks": ["LLM scoring calibration drift"],
+    "market_risks": ["Student price sensitivity slows paid conversion"],
+    "regulatory_risks": ["FERPA and student data privacy compliance"],
+    "risk_severity": {
+        "business_risk": "Medium",
+        "technical_risk": "Medium",
+        "market_risk": "High",
+        "regulatory_risk": "Low",
+    },
+    "risk_mitigation_recommendations": ["Launch B2B2C campus career center licenses"],
+    "overall_strategic_summary": "InterviewPrep AI can differentiate via combined behavioral and coding feedback.",
+}
+
+MOCK_MVP_OUTPUT = MVPRecommendationOutput(
+    core_value_proposition="24/7 AI behavioral + technical mock interviews with rubric scoring for college seniors.",
+    must_have_features=[
+        MVPFeatureItem(
+            name="Interactive AI Mock Session + Rubric Feedback",
+            description="Runs timed technical and behavioral questions with actionable scoring.",
+            reasoning="Addresses students' inability to afford $225/session human coaching.",
+            priority="Must Have",
+            implementation_effort="Medium",
+        )
+    ],
+    recommended_development_priority=[
+        MVPDevelopmentPhase(
+            phase="Phase 1 (Weeks 1-3)",
+            focus="Core audio/text mock loop + structured grading rubric",
+            reasoning="Validates feedback quality first before adding B2B dashboards.",
+        )
+    ],
+    suggested_tech_stack=[
+        MVPTechStackItem(
+            layer="Backend",
+            technology="FastAPI + Python",
+            reasoning="Rapid AI service integration with low latency.",
+        )
+    ],
+    estimated_mvp_timeline="6 weeks",
+    validation_metrics=[
+        MVPValidationMetric(
+            metric="Completed Mock Sessions / Student / Week",
+            target=">= 3 sessions",
+            reasoning="Proves recurring interview prep utility.",
+        )
+    ],
+    success_criteria=[
+        MVPSuccessCriterion(
+            criterion=">= 35% Week-4 retention across 50 beta students",
+            reasoning="Confirms strong product-market pull prior to scaling.",
+        )
+    ],
+)
+
 
 def test_orchestrator_executes_sequentially_and_passes_full_context():
     execution_order: list[str] = []
@@ -61,6 +129,8 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
     mock_search = MagicMock()
     mock_market = MagicMock()
     mock_comp = MagicMock()
+    mock_swot = MagicMock()
+    mock_mvp = MagicMock()
 
     def _extract(raw_idea):
         execution_order.append("Idea Agent")
@@ -86,16 +156,35 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
         assert market_data == MOCK_MARKET_OUTPUT
         return MOCK_COMPETITOR_OUTPUT
 
+    def _swot(idea_ctx, market_data=None, competitor_data=None):
+        execution_order.append("SWOT Agent")
+        assert idea_ctx["original_idea"] == "I want to build an AI platform that helps students prepare for interviews."
+        assert market_data == MOCK_MARKET_OUTPUT
+        assert competitor_data == MOCK_COMPETITOR_OUTPUT
+        return MOCK_SWOT_OUTPUT
+
+    def _mvp(idea_ctx, market_data=None, competitor_data=None, swot_data=None):
+        execution_order.append("MVP Recommendation")
+        assert idea_ctx["original_idea"] == "I want to build an AI platform that helps students prepare for interviews."
+        assert market_data == MOCK_MARKET_OUTPUT
+        assert competitor_data == MOCK_COMPETITOR_OUTPUT
+        assert swot_data == MOCK_SWOT_OUTPUT
+        return MOCK_MVP_OUTPUT
+
     mock_idea.extract_idea.side_effect = _extract
     mock_search.execute.side_effect = _search
     mock_market.execute.side_effect = _market
     mock_comp.execute.side_effect = _comp
+    mock_swot.execute.side_effect = _swot
+    mock_mvp.execute.side_effect = _mvp
 
     orch = ValidationOrchestrator(
         idea_agent_instance=mock_idea,
         search_agent_instance=mock_search,
         market_agent_instance=mock_market,
         competitor_agent_instance=mock_comp,
+        swot_agent_instance=mock_swot,
+        mvp_agent_instance=mock_mvp,
     )
 
     result = orch.run("I want to build an AI platform that helps students prepare for interviews.")
@@ -105,15 +194,22 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
         "Search Agent",
         "Market Agent",
         "Competitor Agent",
+        "SWOT Agent",
+        "MVP Recommendation",
     ]
     assert result["status"] == "completed"
     assert result["market_analysis"] == MOCK_MARKET_OUTPUT
     assert result["competitor_analysis"] == MOCK_COMPETITOR_OUTPUT
+    assert result["swot_analysis"] == MOCK_SWOT_OUTPUT
+    assert isinstance(result["mvp_recommendations"], MVPRecommendationOutput)
+    assert result["mvp_recommendations"] == MOCK_MVP_OUTPUT
     assert set(result["stage_timings"].keys()) == {
         "Idea Agent",
         "Search Agent",
         "Market Agent",
         "Competitor Agent",
+        "SWOT Agent",
+        "MVP Recommendation",
     }
     assert result["total_execution_time"] >= 0.0
 
@@ -123,6 +219,8 @@ def test_orchestrator_halts_when_critical_stage_fails():
     mock_search = MagicMock()
     mock_market = MagicMock()
     mock_comp = MagicMock()
+    mock_swot = MagicMock()
+    mock_mvp = MagicMock()
 
     mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
     mock_search.execute.side_effect = TavilyConfigurationError("TAVILY_API_KEY not configured.")
@@ -132,6 +230,8 @@ def test_orchestrator_halts_when_critical_stage_fails():
         search_agent_instance=mock_search,
         market_agent_instance=mock_market,
         competitor_agent_instance=mock_comp,
+        swot_agent_instance=mock_swot,
+        mvp_agent_instance=mock_mvp,
     )
 
     with pytest.raises(OrchestrationError) as exc_info:
@@ -142,6 +242,8 @@ def test_orchestrator_halts_when_critical_stage_fails():
     assert "TAVILY_API_KEY not configured." in exc_info.value.detail
     mock_market.execute.assert_not_called()
     mock_comp.execute.assert_not_called()
+    mock_swot.execute.assert_not_called()
+    mock_mvp.execute.assert_not_called()
 
 
 def test_orchestrator_supports_extensible_milestone3_stages():
@@ -149,25 +251,138 @@ def test_orchestrator_supports_extensible_milestone3_stages():
     mock_search = MagicMock()
     mock_market = MagicMock()
     mock_comp = MagicMock()
+    mock_swot = MagicMock()
+    mock_mvp = MagicMock()
 
     mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
     mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
     mock_market.execute.return_value = MOCK_MARKET_OUTPUT
     mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
+    mock_swot.execute.return_value = MOCK_SWOT_OUTPUT
+    mock_mvp.execute.return_value = MOCK_MVP_OUTPUT
 
     orch = ValidationOrchestrator(
         idea_agent_instance=mock_idea,
         search_agent_instance=mock_search,
         market_agent_instance=mock_market,
         competitor_agent_instance=mock_comp,
+        swot_agent_instance=mock_swot,
+        mvp_agent_instance=mock_mvp,
     )
 
-    def future_swot_hook(ctx: PipelineContext):
+    def future_gtm_hook(ctx: PipelineContext):
         assert ctx.competitor_analysis == MOCK_COMPETITOR_OUTPUT
-        return {"strengths": ["Extensible pipeline hook"]}
+        assert ctx.swot_analysis == MOCK_SWOT_OUTPUT
+        assert ctx.mvp_recommendations == MOCK_MVP_OUTPUT
+        return {"beachhead": "University Career Centers"}
 
-    orch.register_stage("SWOT Hook", future_swot_hook, critical=False)
+    orch.register_stage("GTM Hook", future_gtm_hook, critical=False)
     result = orch.run("AI interview platform")
 
-    assert "SWOT Hook" in result["stage_timings"]
-    assert result["extra_results"]["SWOT Hook"] == {"strengths": ["Extensible pipeline hook"]}
+    assert "GTM Hook" in result["stage_timings"]
+    assert result["extra_results"]["GTM Hook"] == {"beachhead": "University Career Centers"}
+
+
+def test_orchestrator_continues_on_non_critical_stage_failure():
+    mock_idea = MagicMock()
+    mock_search = MagicMock()
+    mock_market = MagicMock()
+    mock_comp = MagicMock()
+    mock_swot = MagicMock()
+    mock_mvp = MagicMock()
+
+    mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
+    mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
+    mock_market.execute.return_value = MOCK_MARKET_OUTPUT
+    mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
+    mock_swot.execute.return_value = MOCK_SWOT_OUTPUT
+    mock_mvp.execute.return_value = MOCK_MVP_OUTPUT
+
+    orch = ValidationOrchestrator(
+        idea_agent_instance=mock_idea,
+        search_agent_instance=mock_search,
+        market_agent_instance=mock_market,
+        competitor_agent_instance=mock_comp,
+        swot_agent_instance=mock_swot,
+        mvp_agent_instance=mock_mvp,
+    )
+
+    def failing_optional_stage(ctx: PipelineContext):
+        raise RuntimeError("Transient GTM rate limit")
+
+    orch.register_stage("Go-To-Market Agent", failing_optional_stage, critical=False)
+    result = orch.run("AI interview platform")
+
+    assert result["status"] == "completed"
+    assert "Go-To-Market Agent" in result["stage_timings"]
+    assert result["extra_results"]["Go-To-Market Agent"] is None
+
+
+def test_orchestrator_handles_swot_agent_failure_gracefully():
+    mock_idea = MagicMock()
+    mock_search = MagicMock()
+    mock_market = MagicMock()
+    mock_comp = MagicMock()
+    mock_swot = MagicMock()
+    mock_mvp = MagicMock()
+
+    mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
+    mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
+    mock_market.execute.return_value = MOCK_MARKET_OUTPUT
+    mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
+    mock_swot.execute.side_effect = RuntimeError("Groq SWOT timeout")
+    mock_mvp.execute.return_value = MOCK_MVP_OUTPUT
+
+    orch = ValidationOrchestrator(
+        idea_agent_instance=mock_idea,
+        search_agent_instance=mock_search,
+        market_agent_instance=mock_market,
+        competitor_agent_instance=mock_comp,
+        swot_agent_instance=mock_swot,
+        mvp_agent_instance=mock_mvp,
+    )
+
+    result = orch.run("AI interview platform")
+
+    assert result["status"] == "completed"
+    assert result["market_analysis"] == MOCK_MARKET_OUTPUT
+    assert result["competitor_analysis"] == MOCK_COMPETITOR_OUTPUT
+    assert result["swot_analysis"] == {}
+    assert result["mvp_recommendations"] == MOCK_MVP_OUTPUT
+    assert "SWOT Agent" in result["stage_timings"]
+    assert any("SWOT Agent" in w for w in result["warnings"])
+
+
+def test_orchestrator_handles_mvp_agent_failure_gracefully():
+    mock_idea = MagicMock()
+    mock_search = MagicMock()
+    mock_market = MagicMock()
+    mock_comp = MagicMock()
+    mock_swot = MagicMock()
+    mock_mvp = MagicMock()
+
+    mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
+    mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
+    mock_market.execute.return_value = MOCK_MARKET_OUTPUT
+    mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
+    mock_swot.execute.return_value = MOCK_SWOT_OUTPUT
+    mock_mvp.execute.side_effect = RuntimeError("Groq MVP generation timeout")
+
+    orch = ValidationOrchestrator(
+        idea_agent_instance=mock_idea,
+        search_agent_instance=mock_search,
+        market_agent_instance=mock_market,
+        competitor_agent_instance=mock_comp,
+        swot_agent_instance=mock_swot,
+        mvp_agent_instance=mock_mvp,
+    )
+
+    result = orch.run("AI interview platform")
+
+    assert result["status"] == "completed"
+    assert result["market_analysis"] == MOCK_MARKET_OUTPUT
+    assert result["competitor_analysis"] == MOCK_COMPETITOR_OUTPUT
+    assert result["swot_analysis"] == MOCK_SWOT_OUTPUT
+    assert result["mvp_recommendations"] is None
+    assert "MVP Recommendation" in result["stage_timings"]
+    assert any("MVP Recommendation" in w for w in result["warnings"])
