@@ -75,8 +75,17 @@
 
 ## 3. Git Workflow & Branching Policy Adherence
 
-All team members strictly followed the agreed Git branching workflow for Milestone 1:
+All team members strictly followed the agreed Git branching workflow across Milestones 1–3:
 1. Every team member branched off `staging` using standard naming conventions (`feature/<task-name>`).
-2. Code was tested locally with unit tests and linting before creating Pull Requests.
-3. Pull Requests were submitted against the `staging` branch and reviewed before merging.
-4. Per project guidelines, `staging` will not be merged into `main` until mentor review and final approval.
+2. Code was verified locally with `pytest`, `ruff`, `pyright`, and `npm run build` before creating Pull Requests.
+3. Pull Requests were submitted against `staging` and reviewed before merging.
+4. `staging` serves as the integration & mentor-review branch prior to merging into `main`.
+
+---
+
+## 4. Milestone 2 & Milestone 3 Delivery Addendum
+
+| Milestone | Key Deliverables Completed | Integration Status |
+| :--- | :--- | :---: |
+| **Milestone 2** | `ValidationOrchestrator`, `MarketAgent` (`TAM`/`SAM`/`SOM`/`CAGR`), analytical `CompetitorAgent` with Tavily evidence traceability, `ReportAgent`, SaaS React dashboard UI redesign, and Render + Vercel production deployment | ✅ **Completed** |
+| **Milestone 3** | Grounded LLM `SWOTAgent`, `MVPRecommendationAgent` + `MVPSection`, 16-section `GoToMarketStrategyAgent` + `GoToMarketSection`, cached `AdvisorService` / `AdvisorAgent` (`POST /api/v1/advisor/chat`) + `AdvisorPanel`, full export updates, repository test cleanup, and cross-domain QA validation | ✅ **Completed** |

@@ -308,16 +308,16 @@ class MVPRecommendationAgent:
         user_prompt = f"""Design a lean, validation-first MVP Feature Recommendation roadmap for this startup.
 
 STARTUP INFORMATION:
-{json.dumps(idea_context, indent=2, ensure_ascii=False)}
+{json.dumps(idea_context, separators=(",", ":"), ensure_ascii=False)}
 
 MARKET ANALYSIS SUMMARY:
-{json.dumps(market_context, indent=2, ensure_ascii=False)}
+{json.dumps(market_context, separators=(",", ":"), ensure_ascii=False)}
 
 COMPETITOR ANALYSIS SUMMARY:
-{json.dumps(competitor_context, indent=2, ensure_ascii=False)}
+{json.dumps(competitor_context, separators=(",", ":"), ensure_ascii=False)}
 
 SWOT & RISK SUMMARY:
-{json.dumps(swot_context, indent=2, ensure_ascii=False)}
+{json.dumps(swot_context, separators=(",", ":"), ensure_ascii=False)}
 
 REQUIREMENTS:
 - Recommend only the minimum features required to validate core customer demand and differentiation.

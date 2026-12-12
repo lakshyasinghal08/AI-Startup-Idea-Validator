@@ -94,6 +94,7 @@ gantt
 * **Challenges Overcome:**
   * Strict removal of fabricated demo data and placeholder fallbacks to ensure genuine validation.
   * Harmonization of environment variables across local development and GitHub Actions runners.
-* **Action Items for Milestone 2:**
-  * Expand agent network with Market Sizing Agent, Competitor Moat Agent, and SWOT Agent.
-  * Connect persistent PostgreSQL database with Alembic migration tracking.
+* **Action Items for Milestone 2 & 3 (Completed):**
+  * Implemented `ValidationOrchestrator` & `PipelineContext` across all sequential AI stages.
+  * Added quantitative Market Sizing (`TAM`/`SAM`/`SOM`/`CAGR`), comparative `CompetitorAgent`, grounded `SWOTAgent`, lean `MVPRecommendationAgent`, 16-section `GoToMarketStrategyAgent`, and cached session `Conversational Advisor`.
+  * Upgraded React dashboard with report navigation, export suite (Markdown/Copy/Print/PDF), and live Advisor Q&A panel.

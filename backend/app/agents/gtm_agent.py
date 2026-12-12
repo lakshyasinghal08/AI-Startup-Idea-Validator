@@ -65,15 +65,15 @@ class GoToMarketStrategyAgent:
         mvp_dict = mvp if isinstance(mvp, dict) else {}
 
         mvp_features = []
-        for feat in (mvp_dict.get("must_have_features") or [])[:5]:
+        for feat in (mvp_dict.get("must_have_features") or [])[:4]:
             if isinstance(feat, dict):
                 mvp_features.append({
-                    "name": feat.get("name", ""),
-                    "description": feat.get("description", ""),
-                    "reasoning": feat.get("reasoning", ""),
+                    "name": str(feat.get("name", ""))[:80],
+                    "description": str(feat.get("description", ""))[:110],
+                    "reasoning": str(feat.get("reasoning", ""))[:90],
                 })
             elif isinstance(feat, str) and feat.strip():
-                mvp_features.append({"name": feat.strip()})
+                mvp_features.append({"name": feat.strip()[:80]})
 
         return {
             "market": summarize_market_context(market_data),
@@ -81,11 +81,13 @@ class GoToMarketStrategyAgent:
             "swot": summarize_swot_context(swot_data),
             "mvp": (
                 {
-                    "core_value_proposition": mvp_dict.get("core_value_proposition")
-                    or mvp_dict.get("core_value_loop", ""),
+                    "core_value_proposition": str(
+                        mvp_dict.get("core_value_proposition")
+                        or mvp_dict.get("core_value_loop", "")
+                    )[:180],
                     "must_have_features": mvp_features,
-                    "estimated_mvp_timeline": mvp_dict.get("estimated_mvp_timeline", ""),
-                    "validation_metrics": (mvp_dict.get("validation_metrics") or [])[:4],
+                    "estimated_mvp_timeline": str(mvp_dict.get("estimated_mvp_timeline", ""))[:80],
+                    "validation_metrics": (mvp_dict.get("validation_metrics") or [])[:3],
                 }
                 if mvp_dict
                 else {"status": "MVP recommendation data not available."}
@@ -428,19 +430,19 @@ class GoToMarketStrategyAgent:
         user_prompt = f"""Build an actionable, capital-efficient Go-To-Market (GTM) Strategy for this startup.
 
 STARTUP INFORMATION:
-{json.dumps(idea_context, indent=2, ensure_ascii=False)}
+{json.dumps(idea_context, separators=(",", ":"), ensure_ascii=False)}
 
 MARKET ANALYSIS SUMMARY:
-{json.dumps(upstream["market"], indent=2, ensure_ascii=False)}
+{json.dumps(upstream["market"], separators=(",", ":"), ensure_ascii=False)}
 
 COMPETITOR ANALYSIS SUMMARY:
-{json.dumps(upstream["competitors"], indent=2, ensure_ascii=False)}
+{json.dumps(upstream["competitors"], separators=(",", ":"), ensure_ascii=False)}
 
 SWOT & RISK SUMMARY:
-{json.dumps(upstream["swot"], indent=2, ensure_ascii=False)}
+{json.dumps(upstream["swot"], separators=(",", ":"), ensure_ascii=False)}
 
 MVP RECOMMENDATION SUMMARY:
-{json.dumps(upstream["mvp"], indent=2, ensure_ascii=False)}
+{json.dumps(upstream["mvp"], separators=(",", ":"), ensure_ascii=False)}
 
 REQUIREMENTS:
 - Ground every recommendation in the upstream Market, Competitor, SWOT, and MVP evidence.

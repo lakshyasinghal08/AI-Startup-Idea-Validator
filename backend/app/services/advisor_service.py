@@ -115,11 +115,11 @@ class AdvisorService:
 
         compact_search = [
             {
-                "title": str(item.get("title") or "").strip(),
+                "title": str(item.get("title") or "").strip()[:90],
                 "url": str(item.get("url") or "").strip(),
-                "snippet": str(item.get("content") or item.get("snippet") or "").strip()[:280],
+                "snippet": str(item.get("content") or item.get("snippet") or "").strip()[:100],
             }
-            for item in raw_search[:6]
+            for item in raw_search[:3]
             if isinstance(item, dict)
         ]
 
@@ -128,34 +128,109 @@ class AdvisorService:
         if not gtm_data and report.get("gtm_strategy"):
             gtm_data = serialize_model(report.get("gtm_strategy")) or {}
 
+        compact_mvp: dict[str, Any] = {"status": "MVP recommendations not available."}
+        if isinstance(mvp_data, dict) and mvp_data:
+            compact_mvp = {
+                "core_value_proposition": str(mvp_data.get("core_value_proposition", ""))[:180],
+                "estimated_mvp_timeline": str(mvp_data.get("estimated_mvp_timeline", ""))[:80],
+                "must_have_features": [
+                    {
+                        "name": str(f.get("name", ""))[:70],
+                        "effort": str(f.get("implementation_effort", ""))[:30],
+                        "description": str(f.get("description") or "")[:90],
+                    }
+                    for f in (mvp_data.get("must_have_features") or [])[:4]
+                    if isinstance(f, dict)
+                ],
+                "should_have_features": [
+                    str(f.get("name", ""))[:60]
+                    for f in (mvp_data.get("should_have_features") or [])[:3]
+                    if isinstance(f, dict)
+                ],
+                "wont_have_features": [
+                    str(f.get("name", ""))[:60]
+                    for f in (mvp_data.get("wont_have_features") or [])[:2]
+                    if isinstance(f, dict)
+                ],
+                "suggested_tech_stack": [
+                    f"{t.get('layer', '')}: {t.get('technology', '')}"[:60]
+                    for t in (mvp_data.get("suggested_tech_stack") or [])[:4]
+                    if isinstance(t, dict)
+                ],
+                "validation_metrics": [
+                    {"metric": str(m.get("metric", ""))[:60], "target": str(m.get("target", ""))[:60]}
+                    for m in (mvp_data.get("validation_metrics") or [])[:3]
+                    if isinstance(m, dict)
+                ],
+            }
+
+        compact_gtm: dict[str, Any] = {"status": "Go-To-Market strategy not available."}
+        if isinstance(gtm_data, dict) and gtm_data:
+            exec_sum = gtm_data.get("executive_gtm_summary") or {}
+            icp = gtm_data.get("ideal_customer_profile") or {}
+            beachhead = gtm_data.get("beachhead_market") or {}
+            pos = gtm_data.get("positioning_statement") or {}
+            usp = gtm_data.get("unique_selling_proposition") or {}
+            pricing = gtm_data.get("pricing_strategy") or {}
+            compact_gtm = {
+                "executive_gtm_summary": str(exec_sum.get("statement", "") if isinstance(exec_sum, dict) else exec_sum)[:180],
+                "icp": {
+                    "persona": str(icp.get("persona_name", ""))[:70],
+                    "profile": str(icp.get("demographics_and_role") or "")[:110],
+                    "pain_points": [str(p)[:80] for p in (icp.get("core_pain_points") or [])[:2]],
+                } if isinstance(icp, dict) else {},
+                "beachhead_market": str(beachhead.get("statement", "") if isinstance(beachhead, dict) else beachhead)[:140],
+                "positioning_statement": str(pos.get("statement", "") if isinstance(pos, dict) else pos)[:140],
+                "unique_selling_proposition": str(usp.get("statement", "") if isinstance(usp, dict) else usp)[:140],
+                "pricing_strategy": {
+                    "model": str(pricing.get("model", ""))[:80],
+                    "tiers": [str(t)[:60] for t in (pricing.get("recommended_tiers") or [])[:3]],
+                } if isinstance(pricing, dict) else {},
+                "acquisition_channels": [
+                    {"channel": str(c.get("channel", ""))[:50], "tactic": str(c.get("tactic") or "")[:90]}
+                    for c in (gtm_data.get("customer_acquisition_channels") or [])[:3]
+                    if isinstance(c, dict)
+                ],
+                "first_100_customers": [
+                    f"{s.get('step', '')} ({s.get('target_channel', '')}): {str(s.get('execution_tactic') or '')[:80]}"
+                    for s in (gtm_data.get("first_100_customers_strategy") or [])[:3]
+                    if isinstance(s, dict)
+                ],
+                "key_business_kpis": [
+                    f"{k.get('kpi', '')}: {k.get('target', '')}"[:80]
+                    for k in (gtm_data.get("key_business_kpis") or [])[:3]
+                    if isinstance(k, dict)
+                ],
+                "risks_during_launch": [
+                    {"risk": str(r.get("risk", ""))[:80], "mitigation": str(r.get("mitigation") or "")[:90]}
+                    for r in (gtm_data.get("risks_during_launch") or [])[:2]
+                    if isinstance(r, dict)
+                ],
+            }
+
         advisor_context: dict[str, Any] = {
             "startup_idea": {
                 "startup_name": idea_data.get("startup_name") or report.get("title", "Startup Venture"),
-                "original_idea": idea_data.get("original_idea") or report.get("startup_overview", ""),
+                "original_idea": str(idea_data.get("original_idea") or report.get("startup_overview", ""))[:220],
                 "industry": idea_data.get("industry") or report.get("industry", ""),
-                "problem_statement": idea_data.get("problem_statement") or report.get("problem_statement", ""),
-                "proposed_solution": idea_data.get("proposed_solution") or report.get("proposed_solution", ""),
-                "target_customers": idea_data.get("target_customers") or report.get("target_customers", ""),
-                "business_model": idea_data.get("business_model") or report.get("business_model", ""),
-                "value_proposition": idea_data.get("value_proposition") or report.get("executive_summary", ""),
+                "problem_statement": str(idea_data.get("problem_statement") or report.get("problem_statement", ""))[:180],
+                "proposed_solution": str(idea_data.get("proposed_solution") or report.get("proposed_solution", ""))[:180],
+                "target_customers": str(idea_data.get("target_customers") or report.get("target_customers", ""))[:140],
+                "business_model": str(idea_data.get("business_model") or report.get("business_model", ""))[:140],
+                "value_proposition": str(idea_data.get("value_proposition") or report.get("executive_summary", ""))[:180],
             },
             "search_results": compact_search,
             "market_analysis": {
                 **summarize_market_context(market_data),
-                "tam": market_data.get("tam") or report.get("market_sizing", {}).get("tam", ""),
-                "sam": market_data.get("sam") or report.get("market_sizing", {}).get("sam", ""),
-                "som": market_data.get("som") or report.get("market_sizing", {}).get("som", ""),
-                "cagr": market_data.get("cagr") or market_data.get("growth_rate", ""),
-                "trends": (market_data.get("trends") or report.get("market_trends") or [])[:6],
-                "research_summary": market_data.get("research_summary") or report.get("market_research", ""),
+                "research_summary": str(market_data.get("research_summary") or report.get("market_research", ""))[:200],
             },
             "competitor_analysis": summarize_competitor_context(competitor_data),
             "swot_analysis": summarize_swot_context(swot_data),
-            "mvp_recommendations": mvp_data if mvp_data else {"status": "MVP recommendations not available."},
-            "gtm_strategy": gtm_data if gtm_data else {"status": "Go-To-Market strategy not available."},
+            "mvp_recommendations": compact_mvp,
+            "gtm_strategy": compact_gtm,
             "report_scores": report.get("scores") or {},
-            "recommendations": (report.get("recommendations") or [])[:6],
-            "final_conclusion": report.get("final_conclusion", ""),
+            "recommendations": [str(r)[:140] for r in (report.get("recommendations") or [])[:3]],
+            "final_conclusion": str(report.get("final_conclusion", ""))[:200],
         }
 
         if isinstance(pipeline_context, PipelineContext):

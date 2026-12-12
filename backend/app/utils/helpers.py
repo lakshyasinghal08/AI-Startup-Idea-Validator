@@ -111,22 +111,82 @@ def summarize_idea_context(
     }
 
 
+def _trim_text(value: Any, limit: int = 160) -> str:
+    """Convert value to a compact stripped string bounded cleanly by `limit`."""
+    if value is None:
+        return ""
+    text = sanitize_text(str(value))
+    if len(text) <= limit:
+        return text
+    return text[: limit - 3].rstrip() + "..."
+
+
+def _trim_list(values: Any, max_items: int, item_limit: int = 140) -> list[str]:
+    """Return bounded list of concise non-empty strings."""
+    if not isinstance(values, list):
+        return []
+    cleaned: list[str] = []
+    for entry in values:
+        text = _trim_text(entry, limit=item_limit) if isinstance(entry, str) else ""
+        if text:
+            cleaned.append(text)
+        if len(cleaned) >= max_items:
+            break
+    return cleaned
+
+
+def _compact_swot_entries(entries: Any, max_items: int = 3) -> list[Any]:
+    """Compact SWOT items (dicts or strings) while preserving point, severity, and reasoning."""
+    if not isinstance(entries, list):
+        return []
+    compacted: list[Any] = []
+    for item in entries[:max_items]:
+        if isinstance(item, dict):
+            compacted.append({
+                "point": _trim_text(item.get("point") or item.get("summary") or "", 110),
+                "severity": str(item.get("severity") or ""),
+                "reasoning": _trim_text(item.get("reasoning") or "", 110),
+            })
+        elif isinstance(item, str) and item.strip():
+            compacted.append(_trim_text(item, 130))
+    return compacted
+
+
+def _compact_risk_entries(entries: Any, max_items: int = 2) -> list[Any]:
+    """Compact structured risk entries for downstream prompt efficiency."""
+    if not isinstance(entries, list):
+        return []
+    compacted: list[Any] = []
+    for item in entries[:max_items]:
+        if isinstance(item, dict):
+            compacted.append({
+                "description": _trim_text(
+                    item.get("description") or item.get("risk") or item.get("point") or "",
+                    110,
+                ),
+                "severity": str(item.get("severity") or ""),
+            })
+        elif isinstance(item, str) and item.strip():
+            compacted.append(_trim_text(item, 120))
+    return compacted
+
+
 def summarize_market_context(market_data: dict[str, Any] | None) -> dict[str, Any]:
     """Extract compact, high-signal market context for downstream agent prompting."""
     if not isinstance(market_data, dict) or not market_data:
         return {"status": "Market analysis data not available."}
 
     return {
-        "industry": market_data.get("industry", ""),
-        "market_size": market_data.get("market_size", ""),
-        "growth_rate": market_data.get("growth_rate") or market_data.get("cagr", ""),
-        "tam": market_data.get("tam", ""),
-        "sam": market_data.get("sam", ""),
-        "som": market_data.get("som", ""),
-        "customer_segments": (market_data.get("customer_segments") or [])[:5],
-        "trends": (market_data.get("trends") or [])[:5],
-        "opportunities": (market_data.get("opportunities") or [])[:5],
-        "challenges": (market_data.get("challenges") or [])[:5],
+        "industry": _trim_text(market_data.get("industry", ""), 100),
+        "market_size": _trim_text(market_data.get("market_size", ""), 160),
+        "growth_rate": _trim_text(market_data.get("growth_rate") or market_data.get("cagr", ""), 120),
+        "tam": _trim_text(market_data.get("tam", ""), 120),
+        "sam": _trim_text(market_data.get("sam", ""), 120),
+        "som": _trim_text(market_data.get("som", ""), 120),
+        "customer_segments": _trim_list(market_data.get("customer_segments"), 3, 120),
+        "trends": _trim_list(market_data.get("trends"), 3, 130),
+        "opportunities": _trim_list(market_data.get("opportunities"), 3, 130),
+        "challenges": _trim_list(market_data.get("challenges"), 3, 130),
     }
 
 
@@ -138,27 +198,27 @@ def summarize_competitor_context(
         return {"status": "Competitor analysis data not available."}
 
     direct_summary: list[dict[str, Any]] = []
-    for comp in (competitor_data.get("direct_competitors") or [])[:5]:
+    for comp in (competitor_data.get("direct_competitors") or [])[:4]:
         if isinstance(comp, dict):
             direct_summary.append({
-                "name": comp.get("name", ""),
-                "offering": comp.get("offering", ""),
-                "pricing": comp.get("pricing", ""),
-                "market_position": comp.get("market_position", ""),
-                "strengths": (comp.get("strengths") or [])[:3],
-                "weaknesses": (comp.get("weaknesses") or [])[:3],
+                "name": _trim_text(comp.get("name", ""), 80),
+                "offering": _trim_text(comp.get("offering", ""), 120),
+                "pricing": _trim_text(comp.get("pricing", ""), 90),
+                "market_position": _trim_text(comp.get("market_position", ""), 100),
+                "strengths": _trim_list(comp.get("strengths"), 2, 110),
+                "weaknesses": _trim_list(comp.get("weaknesses"), 2, 110),
             })
         elif isinstance(comp, str) and comp.strip():
-            direct_summary.append({"name": comp.strip()})
+            direct_summary.append({"name": _trim_text(comp, 80)})
 
     return {
         "direct_competitors": direct_summary,
-        "market_gaps": (competitor_data.get("market_gaps") or [])[:4],
-        "market_gap": competitor_data.get("market_gap", ""),
-        "competitive_risks": (competitor_data.get("risks") or [])[:4],
-        "unique_opportunities": (competitor_data.get("unique_opportunities") or [])[:4],
-        "defensive_moats": (competitor_data.get("defensive_moats") or [])[:4],
-        "comparison_summary": competitor_data.get("comparison_summary", ""),
+        "market_gaps": _trim_list(competitor_data.get("market_gaps"), 3, 120),
+        "market_gap": _trim_text(competitor_data.get("market_gap", ""), 160),
+        "competitive_risks": _trim_list(competitor_data.get("risks"), 3, 120),
+        "unique_opportunities": _trim_list(competitor_data.get("unique_opportunities"), 3, 120),
+        "defensive_moats": _trim_list(competitor_data.get("defensive_moats"), 3, 120),
+        "comparison_summary": _trim_text(competitor_data.get("comparison_summary", ""), 200),
     }
 
 
@@ -171,15 +231,15 @@ def summarize_swot_context(
         return {"status": "SWOT analysis data not available."}
 
     return {
-        "strengths": (raw.get("strengths") or [])[:4],
-        "weaknesses": (raw.get("weaknesses") or [])[:4],
-        "opportunities": (raw.get("opportunities") or [])[:4],
-        "threats": (raw.get("threats") or [])[:4],
-        "business_risks": (raw.get("business_risks") or [])[:3],
-        "technical_risks": (raw.get("technical_risks") or [])[:3],
-        "market_risks": (raw.get("market_risks") or [])[:3],
-        "risk_mitigation_recommendations": (
-            raw.get("risk_mitigation_recommendations") or []
-        )[:4],
-        "overall_strategic_summary": raw.get("overall_strategic_summary", ""),
+        "strengths": _compact_swot_entries(raw.get("strengths"), 3),
+        "weaknesses": _compact_swot_entries(raw.get("weaknesses"), 3),
+        "opportunities": _compact_swot_entries(raw.get("opportunities"), 3),
+        "threats": _compact_swot_entries(raw.get("threats"), 3),
+        "business_risks": _compact_risk_entries(raw.get("business_risks"), 2),
+        "technical_risks": _compact_risk_entries(raw.get("technical_risks"), 2),
+        "market_risks": _compact_risk_entries(raw.get("market_risks"), 2),
+        "risk_mitigation_recommendations": _trim_list(
+            raw.get("risk_mitigation_recommendations"), 3, 130
+        ),
+        "overall_strategic_summary": _trim_text(raw.get("overall_strategic_summary", ""), 200),
     }

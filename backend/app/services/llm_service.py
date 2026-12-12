@@ -18,18 +18,10 @@ Directives:
 import json
 import os
 import re
-import sys
 import warnings
 from typing import Any
 
 import httpx
-
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
-
 from app.core.config import settings
 from app.core.logging import logger
 from app.prompt import IDEA_ANALYSIS_PROMPT
@@ -639,8 +631,66 @@ class LLMService:
                 except (json.JSONDecodeError, ValueError):
                     continue
 
+            repaired_stack = self._close_truncated_json(candidate)
+            if isinstance(repaired_stack, dict) and repaired_stack:
+                logger.info("[LLMService] Successfully recovered truncated JSON via bracket stack closure.")
+                return repaired_stack
+
         logger.warning("[LLMService] JSON parse failed. Raw text snippet:\n%s", text[:300])
         return None
+
+    @staticmethod
+    def _close_truncated_json(candidate: str) -> dict[str, Any] | None:
+        """Close arbitrary nested strings/arrays/objects when an LLM response is truncated mid-output."""
+        cleaned = candidate.rstrip()
+        for _ in range(4):
+            updated = re.sub(
+                r'(?:,\s*"[^"]*"\s*:\s*|,\s*"[^"]*"\s*|:\s*|,\s*)$',
+                "",
+                cleaned,
+            ).rstrip()
+            if updated == cleaned:
+                break
+            cleaned = updated
+
+        if not cleaned:
+            return None
+
+        stack: list[str] = []
+        in_string = False
+        escape = False
+        for ch in cleaned:
+            if in_string:
+                if escape:
+                    escape = False
+                elif ch == "\\":
+                    escape = True
+                elif ch == '"':
+                    in_string = False
+            else:
+                if ch == '"':
+                    in_string = True
+                elif ch == "{":
+                    stack.append("}")
+                elif ch == "[":
+                    stack.append("]")
+                elif ch in ("}", "]") and stack and stack[-1] == ch:
+                    stack.pop()
+
+        if escape:
+            cleaned = cleaned[:-1]
+        if in_string:
+            cleaned += '"'
+
+        # Strip any dangling key/colon revealed only after closing string or trimming
+        cleaned = re.sub(r',\s*"[^"]*"\s*$', "", cleaned.rstrip())
+        cleaned = re.sub(r',\s*$', "", cleaned.rstrip())
+
+        try:
+            parsed = json.loads(cleaned + "".join(reversed(stack)))
+            return parsed if isinstance(parsed, dict) and parsed else None
+        except (json.JSONDecodeError, ValueError):
+            return None
 
 
 # Singleton instance

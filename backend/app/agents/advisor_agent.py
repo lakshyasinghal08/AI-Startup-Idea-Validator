@@ -51,18 +51,13 @@ class AdvisorAgent:
         start_time = time.perf_counter()
         logger.info("[AdvisorAgent] Started answering question for session '%s'", session_id)
 
-        recent_history = (conversation_history or [])[-10:]
-        user_prompt = f"""Answer the founder's question using ONLY the cached validation report context below.
-
-CACHED VALIDATION CONTEXT:
-{json.dumps(advisor_context, indent=2, ensure_ascii=False)}
-
-CONVERSATION HISTORY:
-{json.dumps(recent_history, indent=2, ensure_ascii=False)}
-
-FOUNDER QUESTION:
-{cleaned_question}
-"""
+        recent_history = (conversation_history or [])[-8:]
+        user_prompt = (
+            "Answer the founder's question using ONLY the cached validation report context below.\n\n"
+            f"CACHED VALIDATION CONTEXT:\n{json.dumps(advisor_context, separators=(',', ':'), ensure_ascii=False)}\n\n"
+            f"CONVERSATION HISTORY:\n{json.dumps(recent_history, separators=(',', ':'), ensure_ascii=False)}\n\n"
+            f"FOUNDER QUESTION:\n{cleaned_question}"
+        )
 
         logger.info("[AdvisorAgent] Generating advisor response for session '%s'", session_id)
         result = self.llm_service.generate_structured_json_sync(

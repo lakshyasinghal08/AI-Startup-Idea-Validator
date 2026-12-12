@@ -11,15 +11,6 @@ Milestone Notes:
     - Milestone 1: Live Tavily API integration with structured search results and fallback resilience.
 """
 
-import os
-import sys
-
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../../.."))
-
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
-
 from app.core.logging import logger
 from app.schemas.idea_schema import (
     MarketSearchRequest,

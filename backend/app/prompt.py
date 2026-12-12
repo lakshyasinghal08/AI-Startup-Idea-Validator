@@ -380,6 +380,8 @@ without venture-specific execution detail (exact channels, communities, hooks, a
    - Ensure pricing tiers align with the MVP capabilities and exploit competitor pricing gaps.
    - Ensure launch phases, first-100-customers tactics, and growth roadmap sequence cleanly without duplicating bullets verbatim.
    - Never hallucinate market statistics, customer logos, or competitor pricing not present in upstream context.
+4. CONCISENESS & TOKEN BUDGET:
+   - Keep EVERY statement, description, tactic, and reasoning field tight (1 crisp sentence, under 25 words) and limit every array to 2-3 high-impact items so the complete 16-section JSON completes reliably without truncation.
 
 JSON OUTPUT STRUCTURE (Must be strict JSON only covering all 16 sections):
 {
