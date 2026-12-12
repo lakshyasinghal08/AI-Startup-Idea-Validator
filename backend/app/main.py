@@ -20,7 +20,7 @@ _backend_dir = os.path.abspath(os.path.join(_current_dir, ".."))
 if _backend_dir not in sys.path:
     sys.path.insert(0, _backend_dir)
 
-from app.api.routes import health_router, idea_router, search_router
+from app.api.routes import advisor_router, health_router, idea_router, search_router
 from app.core.config import settings
 from app.core.logging import logger
 from fastapi import FastAPI, HTTPException, Request, status
@@ -77,12 +77,14 @@ def create_application() -> FastAPI:
     app.include_router(health_router, prefix=settings.API_PREFIX)
     app.include_router(idea_router, prefix=settings.API_PREFIX)
     app.include_router(search_router, prefix=settings.API_PREFIX)
+    app.include_router(advisor_router, prefix=settings.API_PREFIX)
 
     # Universal Route Aliases without /api/v1 prefix for direct client requests
-    # Guarantees that /idea/validate, /health, /search/market succeed alongside /api/v1/...
+    # Guarantees that /idea/validate, /health, /search/market, /advisor/chat succeed alongside /api/v1/...
     app.include_router(health_router)
     app.include_router(idea_router)
     app.include_router(search_router)
+    app.include_router(advisor_router)
 
     # Standardized Exception Handling for Clean JSON Error Envelopes
     @app.exception_handler(HTTPException)

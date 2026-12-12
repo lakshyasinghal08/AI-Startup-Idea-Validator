@@ -426,6 +426,7 @@ class ValidationOrchestrator:
             "swot_analysis": context.swot_analysis,
             "mvp_recommendations": context.mvp_recommendations,
             "gtm_strategy": context.gtm_strategy,
+            "pipeline_context": context,
             "warnings": context.warnings,
             "extra_results": context.extra_results,
             "stage_timings": context.stage_timings,

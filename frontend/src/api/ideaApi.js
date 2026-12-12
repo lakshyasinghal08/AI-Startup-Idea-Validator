@@ -37,6 +37,23 @@ export const ideaApi = {
   searchMarket: async (query, maxResults = 5) => {
     return apiClient.post('/search/market', { query, max_results: maxResults });
   },
+
+  /**
+   * Ask Follow-Up Questions to Conversational Advisor
+   * Uses cached server-side PipelineContext (never re-runs upstream agents)
+   * @param {Object} payload - { session_id, message, report_context? }
+   */
+  askAdvisor: async (payload) => {
+    return apiClient.post('/advisor/chat', payload);
+  },
+
+  /**
+   * Clear recorded conversation history for an Advisor session
+   * @param {string} sessionId - Validation report/session ID
+   */
+  clearAdvisorSession: async (sessionId) => {
+    return apiClient.delete(`/advisor/session/${encodeURIComponent(sessionId)}`);
+  },
 };
 
 export default ideaApi;

@@ -37,6 +37,7 @@ from app.schemas.idea_schema import (
     ValidationScores,
 )
 from app.schemas.response_schema import ApiResponse
+from app.services.advisor_service import advisor_service
 from app.services.llm_service import llm_service
 from app.utils.helpers import generate_short_id
 from fastapi import APIRouter, HTTPException, status
@@ -193,6 +194,12 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         summary=report_dict.get("executive_summary", ""),
         market_sizing=report_dict.get("market_sizing", {}),
         gtm_strategy=gtm_data,
+    )
+
+    advisor_service.store_session(
+        session_id=generated_id,
+        pipeline_context=orchestrated.get("pipeline_context") or orchestrated,
+        report_data=response_payload.model_dump(),
     )
 
     return ApiResponse(
