@@ -26,6 +26,7 @@ import Card from '@/components/common/Card';
 import Button from '@/components/common/Button';
 import CompetitorCard from '@/components/validator/CompetitorCard';
 import CompetitorComparisonTable from '@/components/validator/CompetitorComparisonTable';
+import GoToMarketSection from '@/components/validator/GoToMarketSection';
 import QuickSummaryGrid from '@/components/validator/QuickSummaryGrid';
 import ReportNavigation from '@/components/validator/ReportNavigation';
 import {
@@ -527,7 +528,12 @@ export const ReportView = ({ report, onReset }) => {
             </Card>
           </div>
 
-          {/* 7. OVERALL SCORE & CONCLUSION */}
+          {/* 7. GO-TO-MARKET STRATEGY */}
+          <div id="report-gtm" className="scroll-mt-24">
+            <GoToMarketSection gtm={report.gtm_strategy} />
+          </div>
+
+          {/* 8. OVERALL SCORE & CONCLUSION */}
           <div id="report-conclusion" className="space-y-6 scroll-mt-24">
             <Card
               title="Overall Score Breakdown"

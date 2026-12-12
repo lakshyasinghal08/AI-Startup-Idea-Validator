@@ -9,6 +9,11 @@ from app.agents.orchestrator import (
     ValidationOrchestrator,
 )
 from app.schemas.idea_schema import (
+    GoToMarketStrategyOutput,
+    GTMAcquisitionChannel,
+    GTMCustomerProfile,
+    GTMPricingStrategy,
+    GTMStrategyHighlight,
     MVPDevelopmentPhase,
     MVPFeatureItem,
     MVPRecommendationOutput,
@@ -121,6 +126,43 @@ MOCK_MVP_OUTPUT = MVPRecommendationOutput(
     ],
 )
 
+MOCK_GTM_OUTPUT = GoToMarketStrategyOutput(
+    executive_gtm_summary=GTMStrategyHighlight(
+        statement="Launch via university career clubs and CS cohorts to capture initial 100 active users.",
+        reasoning="Avoids high B2C ad spend while validating AI mock rubric quality.",
+    ),
+    ideal_customer_profile=GTMCustomerProfile(
+        persona_name="Final-Year CS Student",
+        demographics_and_role="Senior seeking SWE internships/full-time roles with limited coaching budget.",
+        reasoning="Acute interview anxiety and inability to pay $225/session.",
+    ),
+    beachhead_market=GTMStrategyHighlight(
+        statement="US/India engineering college placement cells & coding clubs.",
+        reasoning="Dense cohort aggregation with minimal acquisition friction.",
+    ),
+    positioning_statement=GTMStrategyHighlight(
+        statement="For graduating students, InterviewPrep AI offers unlimited behavioral + coding mocks unlike high-cost Interviewing.io.",
+        reasoning="Turns incumbent pricing premium into our entry advantage.",
+    ),
+    unique_selling_proposition=GTMStrategyHighlight(
+        statement="Instant combined coding and STAR behavioral grading for less than a textbook.",
+        reasoning="Bridges verified market gap across single-focus competitors.",
+    ),
+    pricing_strategy=GTMPricingStrategy(
+        model="Freemium + Semester Pass",
+        recommended_tiers=["Free (2 mocks/mo)", "Pro Student ($12/mo)"],
+        reasoning="Matches student budget ceiling while beating coaching rates.",
+    ),
+    customer_acquisition_channels=[
+        GTMAcquisitionChannel(
+            channel="University Career Clubs",
+            tactic="Host live 30-student resume + mock interview sprint workshops.",
+            expected_cac_profile="Low",
+            reasoning="High cohort trust and zero paid CPC competition.",
+        )
+    ],
+)
+
 
 def test_orchestrator_executes_sequentially_and_passes_full_context():
     execution_order: list[str] = []
@@ -131,6 +173,7 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
     mock_comp = MagicMock()
     mock_swot = MagicMock()
     mock_mvp = MagicMock()
+    mock_gtm = MagicMock()
 
     def _extract(raw_idea):
         execution_order.append("Idea Agent")
@@ -171,12 +214,22 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
         assert swot_data == MOCK_SWOT_OUTPUT
         return MOCK_MVP_OUTPUT
 
+    def _gtm(idea_ctx, market_data=None, competitor_data=None, swot_data=None, mvp_data=None):
+        execution_order.append("Go-To-Market")
+        assert idea_ctx["original_idea"] == "I want to build an AI platform that helps students prepare for interviews."
+        assert market_data == MOCK_MARKET_OUTPUT
+        assert competitor_data == MOCK_COMPETITOR_OUTPUT
+        assert swot_data == MOCK_SWOT_OUTPUT
+        assert mvp_data == MOCK_MVP_OUTPUT
+        return MOCK_GTM_OUTPUT
+
     mock_idea.extract_idea.side_effect = _extract
     mock_search.execute.side_effect = _search
     mock_market.execute.side_effect = _market
     mock_comp.execute.side_effect = _comp
     mock_swot.execute.side_effect = _swot
     mock_mvp.execute.side_effect = _mvp
+    mock_gtm.execute.side_effect = _gtm
 
     orch = ValidationOrchestrator(
         idea_agent_instance=mock_idea,
@@ -185,6 +238,7 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
         competitor_agent_instance=mock_comp,
         swot_agent_instance=mock_swot,
         mvp_agent_instance=mock_mvp,
+        gtm_agent_instance=mock_gtm,
     )
 
     result = orch.run("I want to build an AI platform that helps students prepare for interviews.")
@@ -196,6 +250,7 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
         "Competitor Agent",
         "SWOT Agent",
         "MVP Recommendation",
+        "Go-To-Market",
     ]
     assert result["status"] == "completed"
     assert result["market_analysis"] == MOCK_MARKET_OUTPUT
@@ -203,6 +258,8 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
     assert result["swot_analysis"] == MOCK_SWOT_OUTPUT
     assert isinstance(result["mvp_recommendations"], MVPRecommendationOutput)
     assert result["mvp_recommendations"] == MOCK_MVP_OUTPUT
+    assert isinstance(result["gtm_strategy"], GoToMarketStrategyOutput)
+    assert result["gtm_strategy"] == MOCK_GTM_OUTPUT
     assert set(result["stage_timings"].keys()) == {
         "Idea Agent",
         "Search Agent",
@@ -210,6 +267,7 @@ def test_orchestrator_executes_sequentially_and_passes_full_context():
         "Competitor Agent",
         "SWOT Agent",
         "MVP Recommendation",
+        "Go-To-Market",
     }
     assert result["total_execution_time"] >= 0.0
 
@@ -221,6 +279,7 @@ def test_orchestrator_halts_when_critical_stage_fails():
     mock_comp = MagicMock()
     mock_swot = MagicMock()
     mock_mvp = MagicMock()
+    mock_gtm = MagicMock()
 
     mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
     mock_search.execute.side_effect = TavilyConfigurationError("TAVILY_API_KEY not configured.")
@@ -232,6 +291,7 @@ def test_orchestrator_halts_when_critical_stage_fails():
         competitor_agent_instance=mock_comp,
         swot_agent_instance=mock_swot,
         mvp_agent_instance=mock_mvp,
+        gtm_agent_instance=mock_gtm,
     )
 
     with pytest.raises(OrchestrationError) as exc_info:
@@ -244,6 +304,7 @@ def test_orchestrator_halts_when_critical_stage_fails():
     mock_comp.execute.assert_not_called()
     mock_swot.execute.assert_not_called()
     mock_mvp.execute.assert_not_called()
+    mock_gtm.execute.assert_not_called()
 
 
 def test_orchestrator_supports_extensible_milestone3_stages():
@@ -253,6 +314,7 @@ def test_orchestrator_supports_extensible_milestone3_stages():
     mock_comp = MagicMock()
     mock_swot = MagicMock()
     mock_mvp = MagicMock()
+    mock_gtm = MagicMock()
 
     mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
     mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
@@ -260,6 +322,7 @@ def test_orchestrator_supports_extensible_milestone3_stages():
     mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
     mock_swot.execute.return_value = MOCK_SWOT_OUTPUT
     mock_mvp.execute.return_value = MOCK_MVP_OUTPUT
+    mock_gtm.execute.return_value = MOCK_GTM_OUTPUT
 
     orch = ValidationOrchestrator(
         idea_agent_instance=mock_idea,
@@ -268,19 +331,21 @@ def test_orchestrator_supports_extensible_milestone3_stages():
         competitor_agent_instance=mock_comp,
         swot_agent_instance=mock_swot,
         mvp_agent_instance=mock_mvp,
+        gtm_agent_instance=mock_gtm,
     )
 
-    def future_gtm_hook(ctx: PipelineContext):
+    def future_advisor_hook(ctx: PipelineContext):
         assert ctx.competitor_analysis == MOCK_COMPETITOR_OUTPUT
         assert ctx.swot_analysis == MOCK_SWOT_OUTPUT
         assert ctx.mvp_recommendations == MOCK_MVP_OUTPUT
-        return {"beachhead": "University Career Centers"}
+        assert ctx.gtm_strategy == MOCK_GTM_OUTPUT
+        return {"context_ready": True}
 
-    orch.register_stage("GTM Hook", future_gtm_hook, critical=False)
+    orch.register_stage("Advisor Hook", future_advisor_hook, critical=False)
     result = orch.run("AI interview platform")
 
-    assert "GTM Hook" in result["stage_timings"]
-    assert result["extra_results"]["GTM Hook"] == {"beachhead": "University Career Centers"}
+    assert "Advisor Hook" in result["stage_timings"]
+    assert result["extra_results"]["Advisor Hook"] == {"context_ready": True}
 
 
 def test_orchestrator_continues_on_non_critical_stage_failure():
@@ -290,6 +355,7 @@ def test_orchestrator_continues_on_non_critical_stage_failure():
     mock_comp = MagicMock()
     mock_swot = MagicMock()
     mock_mvp = MagicMock()
+    mock_gtm = MagicMock()
 
     mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
     mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
@@ -297,6 +363,7 @@ def test_orchestrator_continues_on_non_critical_stage_failure():
     mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
     mock_swot.execute.return_value = MOCK_SWOT_OUTPUT
     mock_mvp.execute.return_value = MOCK_MVP_OUTPUT
+    mock_gtm.execute.return_value = MOCK_GTM_OUTPUT
 
     orch = ValidationOrchestrator(
         idea_agent_instance=mock_idea,
@@ -305,17 +372,18 @@ def test_orchestrator_continues_on_non_critical_stage_failure():
         competitor_agent_instance=mock_comp,
         swot_agent_instance=mock_swot,
         mvp_agent_instance=mock_mvp,
+        gtm_agent_instance=mock_gtm,
     )
 
     def failing_optional_stage(ctx: PipelineContext):
-        raise RuntimeError("Transient GTM rate limit")
+        raise RuntimeError("Transient Advisor hook error")
 
-    orch.register_stage("Go-To-Market Agent", failing_optional_stage, critical=False)
+    orch.register_stage("Advisor Context Builder", failing_optional_stage, critical=False)
     result = orch.run("AI interview platform")
 
     assert result["status"] == "completed"
-    assert "Go-To-Market Agent" in result["stage_timings"]
-    assert result["extra_results"]["Go-To-Market Agent"] is None
+    assert "Advisor Context Builder" in result["stage_timings"]
+    assert result["extra_results"]["Advisor Context Builder"] is None
 
 
 def test_orchestrator_handles_swot_agent_failure_gracefully():
@@ -325,6 +393,7 @@ def test_orchestrator_handles_swot_agent_failure_gracefully():
     mock_comp = MagicMock()
     mock_swot = MagicMock()
     mock_mvp = MagicMock()
+    mock_gtm = MagicMock()
 
     mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
     mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
@@ -332,6 +401,7 @@ def test_orchestrator_handles_swot_agent_failure_gracefully():
     mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
     mock_swot.execute.side_effect = RuntimeError("Groq SWOT timeout")
     mock_mvp.execute.return_value = MOCK_MVP_OUTPUT
+    mock_gtm.execute.return_value = MOCK_GTM_OUTPUT
 
     orch = ValidationOrchestrator(
         idea_agent_instance=mock_idea,
@@ -340,6 +410,7 @@ def test_orchestrator_handles_swot_agent_failure_gracefully():
         competitor_agent_instance=mock_comp,
         swot_agent_instance=mock_swot,
         mvp_agent_instance=mock_mvp,
+        gtm_agent_instance=mock_gtm,
     )
 
     result = orch.run("AI interview platform")
@@ -349,6 +420,7 @@ def test_orchestrator_handles_swot_agent_failure_gracefully():
     assert result["competitor_analysis"] == MOCK_COMPETITOR_OUTPUT
     assert result["swot_analysis"] == {}
     assert result["mvp_recommendations"] == MOCK_MVP_OUTPUT
+    assert result["gtm_strategy"] == MOCK_GTM_OUTPUT
     assert "SWOT Agent" in result["stage_timings"]
     assert any("SWOT Agent" in w for w in result["warnings"])
 
@@ -360,6 +432,7 @@ def test_orchestrator_handles_mvp_agent_failure_gracefully():
     mock_comp = MagicMock()
     mock_swot = MagicMock()
     mock_mvp = MagicMock()
+    mock_gtm = MagicMock()
 
     mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
     mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
@@ -367,6 +440,7 @@ def test_orchestrator_handles_mvp_agent_failure_gracefully():
     mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
     mock_swot.execute.return_value = MOCK_SWOT_OUTPUT
     mock_mvp.execute.side_effect = RuntimeError("Groq MVP generation timeout")
+    mock_gtm.execute.return_value = MOCK_GTM_OUTPUT
 
     orch = ValidationOrchestrator(
         idea_agent_instance=mock_idea,
@@ -375,6 +449,7 @@ def test_orchestrator_handles_mvp_agent_failure_gracefully():
         competitor_agent_instance=mock_comp,
         swot_agent_instance=mock_swot,
         mvp_agent_instance=mock_mvp,
+        gtm_agent_instance=mock_gtm,
     )
 
     result = orch.run("AI interview platform")
@@ -384,5 +459,45 @@ def test_orchestrator_handles_mvp_agent_failure_gracefully():
     assert result["competitor_analysis"] == MOCK_COMPETITOR_OUTPUT
     assert result["swot_analysis"] == MOCK_SWOT_OUTPUT
     assert result["mvp_recommendations"] is None
+    assert result["gtm_strategy"] == MOCK_GTM_OUTPUT
     assert "MVP Recommendation" in result["stage_timings"]
     assert any("MVP Recommendation" in w for w in result["warnings"])
+
+
+def test_orchestrator_handles_gtm_agent_failure_gracefully():
+    mock_idea = MagicMock()
+    mock_search = MagicMock()
+    mock_market = MagicMock()
+    mock_comp = MagicMock()
+    mock_swot = MagicMock()
+    mock_mvp = MagicMock()
+    mock_gtm = MagicMock()
+
+    mock_idea.extract_idea.return_value = MOCK_IDEA_OUTPUT
+    mock_search.execute.return_value = MOCK_SEARCH_OUTPUT
+    mock_market.execute.return_value = MOCK_MARKET_OUTPUT
+    mock_comp.execute.return_value = MOCK_COMPETITOR_OUTPUT
+    mock_swot.execute.return_value = MOCK_SWOT_OUTPUT
+    mock_mvp.execute.return_value = MOCK_MVP_OUTPUT
+    mock_gtm.execute.side_effect = RuntimeError("Groq GTM generation timeout")
+
+    orch = ValidationOrchestrator(
+        idea_agent_instance=mock_idea,
+        search_agent_instance=mock_search,
+        market_agent_instance=mock_market,
+        competitor_agent_instance=mock_comp,
+        swot_agent_instance=mock_swot,
+        mvp_agent_instance=mock_mvp,
+        gtm_agent_instance=mock_gtm,
+    )
+
+    result = orch.run("AI interview platform")
+
+    assert result["status"] == "completed"
+    assert result["market_analysis"] == MOCK_MARKET_OUTPUT
+    assert result["competitor_analysis"] == MOCK_COMPETITOR_OUTPUT
+    assert result["swot_analysis"] == MOCK_SWOT_OUTPUT
+    assert result["mvp_recommendations"] == MOCK_MVP_OUTPUT
+    assert result["gtm_strategy"] is None
+    assert "Go-To-Market" in result["stage_timings"]
+    assert any("Go-To-Market" in w for w in result["warnings"])

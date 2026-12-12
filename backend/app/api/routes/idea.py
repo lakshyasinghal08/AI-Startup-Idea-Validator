@@ -21,6 +21,7 @@ if _backend_dir not in sys.path:
     sys.path.insert(0, _backend_dir)
 
 from app.agents.competitor_agent import competitor_agent
+from app.agents.gtm_agent import gtm_agent
 from app.agents.idea_agent import idea_agent
 from app.agents.market_agent import market_agent
 from app.agents.mvp_agent import mvp_agent
@@ -51,6 +52,7 @@ pipeline_orchestrator = ValidationOrchestrator(
     competitor_agent_instance=competitor_agent,
     swot_agent_instance=swot_agent,
     mvp_agent_instance=mvp_agent,
+    gtm_agent_instance=gtm_agent,
 )
 
 
@@ -102,7 +104,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
     }
 
     # Execute sequential multi-agent pipeline through the Orchestrator:
-    # Idea Agent -> Search Agent -> Market Agent -> Competitor Agent -> SWOT Agent -> MVP Recommendation
+    # Idea -> Search -> Market -> Competitor -> SWOT -> MVP Recommendation -> Go-To-Market
     try:
         orchestrated = pipeline_orchestrator.run(
             raw_idea=raw_idea,
@@ -128,6 +130,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
     market_data = orchestrated["market_analysis"]
     competitor_data = orchestrated["competitor_analysis"]
     swot_data = orchestrated.get("swot_analysis") or {}
+    gtm_data = orchestrated.get("gtm_strategy")
 
     # Step 6: Report Synthesis Agent (16 Sections)
     report_dict = report_agent.compile_report(
@@ -189,6 +192,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         swot=swot_obj,
         summary=report_dict.get("executive_summary", ""),
         market_sizing=report_dict.get("market_sizing", {}),
+        gtm_strategy=gtm_data,
     )
 
     return ApiResponse(

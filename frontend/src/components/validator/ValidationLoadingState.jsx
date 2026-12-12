@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, Cpu, FileText, Loader2, Search, Swords, TrendingUp } from 'lucide-react';
+import { CheckCircle2, Circle, Cpu, FileText, Layers, Loader2, Rocket, Search, Swords, TrendingUp } from 'lucide-react';
 
 const ORCHESTRATION_NODES = [
   { key: 'idea', label: 'Idea Analysis', detail: 'Structured problem, audience & business model extraction', icon: Cpu },
   { key: 'market', label: 'Market Research', detail: 'Live Tavily market queries, TAM/SAM/SOM & growth trends', icon: TrendingUp },
   { key: 'competitor', label: 'Competitor Analysis', detail: 'Benchmarking real companies, pricing & market gaps', icon: Swords },
   { key: 'swot', label: 'SWOT Analysis', detail: 'Strategic 4-quadrant strengths, weaknesses & risks', icon: Search },
+  { key: 'mvp', label: 'MVP Feature Roadmap', detail: 'Prioritized MoSCoW scope & tech stack recommendations', icon: Layers },
+  { key: 'gtm', label: 'Go-To-Market Strategy', detail: 'Beachhead wedge, pricing, channels & first 100 customers', icon: Rocket },
   { key: 'report', label: 'Final Report', detail: 'Executive dashboard & consulting dossier assembly', icon: FileText },
 ];
 

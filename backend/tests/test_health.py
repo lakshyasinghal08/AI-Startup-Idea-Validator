@@ -26,6 +26,10 @@ from app.api.routes.idea import get_idea_validation, validate_idea
 from app.api.routes.search import search_market
 from app.main import app
 from app.schemas.idea_schema import (
+    GoToMarketStrategyOutput,
+    GTMCustomerProfile,
+    GTMPricingStrategy,
+    GTMStrategyHighlight,
     IdeaCreateRequest,
     IdeaValidationResponse,
     MarketSearchRequest,
@@ -130,6 +134,35 @@ MOCK_MVP_DATA = MVPRecommendationOutput(
     ],
 )
 
+MOCK_GTM_DATA = GoToMarketStrategyOutput(
+    executive_gtm_summary=GTMStrategyHighlight(
+        statement="Target regional cold-chain fleets via direct pilot savings.",
+        reasoning="Proves fuel ROI fast with low CAC.",
+    ),
+    ideal_customer_profile=GTMCustomerProfile(
+        persona_name="Regional Fleet Ops Manager",
+        demographics_and_role="Manages 15-50 refrigerated freight trucks.",
+        reasoning="Urgent fuel cost and cold-chain compliance pressure.",
+    ),
+    beachhead_market=GTMStrategyHighlight(
+        statement="US Mid-Atlantic cold-chain freight operators.",
+        reasoning="High diesel costs and strict spoilage penalties.",
+    ),
+    positioning_statement=GTMStrategyHighlight(
+        statement="CleanRoute AI delivers eco-routing for regional cold-chain dispatchers.",
+        reasoning="Contrasts against legacy dispatch tools lacking AI route optimization.",
+    ),
+    unique_selling_proposition=GTMStrategyHighlight(
+        statement="Cut cold-chain diesel burn by 15% without telemetry hardware swap.",
+        reasoning="Software-first deployment removes onboarding friction.",
+    ),
+    pricing_strategy=GTMPricingStrategy(
+        model="Per-Vehicle Tiered SaaS",
+        recommended_tiers=["Pilot ($99/truck/mo)"],
+        reasoning="Undercuts Route4Me legacy suites.",
+    ),
+)
+
 
 class TestHealthAndRoutes(unittest.TestCase):
     """
@@ -146,6 +179,7 @@ class TestHealthAndRoutes(unittest.TestCase):
         self.assertIn("version", result)
         self.assertIn("timestamp", result)
 
+    @patch("app.api.routes.idea.gtm_agent.execute", return_value=MOCK_GTM_DATA)
     @patch("app.api.routes.idea.mvp_agent.execute", return_value=MOCK_MVP_DATA)
     @patch("app.api.routes.idea.swot_agent.execute", return_value=MOCK_SWOT_DATA)
     @patch("app.api.routes.idea.competitor_agent.execute", return_value=MOCK_COMPETITOR_DATA)
@@ -153,7 +187,7 @@ class TestHealthAndRoutes(unittest.TestCase):
     @patch("app.api.routes.idea.llm_service.is_configured", return_value=True)
     @patch("app.api.routes.idea.idea_agent.extract_idea", return_value=MOCK_EXTRACTED_IDEA)
     @patch("app.api.routes.idea.search_agent.execute", return_value=MOCK_SEARCH_RESULTS)
-    def test_idea_validation_controller(self, mock_search, mock_extract, mock_config, mock_market, mock_comp, mock_swot, mock_mvp):
+    def test_idea_validation_controller(self, mock_search, mock_extract, mock_config, mock_market, mock_comp, mock_swot, mock_mvp, mock_gtm):
         """Verify POST /api/v1/idea/validate processes valid payload and returns structured SWOT."""
         request_payload = IdeaCreateRequest(
             title="CleanRoute AI",
@@ -176,7 +210,9 @@ class TestHealthAndRoutes(unittest.TestCase):
         self.assertGreater(len(response.data.swot.opportunities), 0)
         self.assertGreater(len(response.data.swot.threats), 0)
         self.assertIn("tam", response.data.market_sizing)
+        self.assertEqual(response.data.gtm_strategy, MOCK_GTM_DATA)
 
+    @patch("app.api.routes.idea.gtm_agent.execute", side_effect=RuntimeError("Transient GTM error"))
     @patch("app.api.routes.idea.mvp_agent.execute", return_value=MOCK_MVP_DATA)
     @patch("app.api.routes.idea.swot_agent.execute", return_value=MOCK_SWOT_DATA)
     @patch("app.api.routes.idea.competitor_agent.execute", return_value=MOCK_COMPETITOR_DATA)
@@ -184,7 +220,30 @@ class TestHealthAndRoutes(unittest.TestCase):
     @patch("app.api.routes.idea.idea_agent.extract_idea", return_value=MOCK_EXTRACTED_IDEA)
     @patch("app.api.routes.idea.search_agent.execute", return_value=MOCK_SEARCH_RESULTS)
     @patch("app.api.routes.idea.llm_service.is_configured", return_value=True)
-    def test_single_input_idea_validation(self, mock_config, mock_search, mock_extract, mock_market, mock_comp, mock_swot, mock_mvp):
+    def test_idea_validation_gtm_failure_preserves_report(
+        self, mock_config, mock_search, mock_extract, mock_market, mock_comp, mock_swot, mock_mvp, mock_gtm
+    ):
+        """Verify GTM failure logs warning without breaking POST /api/v1/idea/validate."""
+        payload = IdeaCreateRequest(
+            idea="I want to build an AI platform that helps students prepare for interviews."
+        )
+        response = validate_idea(payload)
+        self.assertTrue(response.success)
+        self.assertIsInstance(response.data, IdeaValidationResponse)
+        assert response.data is not None
+        self.assertEqual(response.data.status, "completed")
+        self.assertIsNone(response.data.gtm_strategy)
+        self.assertGreater(len(response.data.swot.strengths), 0)
+
+    @patch("app.api.routes.idea.gtm_agent.execute", return_value=MOCK_GTM_DATA)
+    @patch("app.api.routes.idea.mvp_agent.execute", return_value=MOCK_MVP_DATA)
+    @patch("app.api.routes.idea.swot_agent.execute", return_value=MOCK_SWOT_DATA)
+    @patch("app.api.routes.idea.competitor_agent.execute", return_value=MOCK_COMPETITOR_DATA)
+    @patch("app.api.routes.idea.market_agent.execute", return_value=MOCK_MARKET_DATA)
+    @patch("app.api.routes.idea.idea_agent.extract_idea", return_value=MOCK_EXTRACTED_IDEA)
+    @patch("app.api.routes.idea.search_agent.execute", return_value=MOCK_SEARCH_RESULTS)
+    @patch("app.api.routes.idea.llm_service.is_configured", return_value=True)
+    def test_single_input_idea_validation(self, mock_config, mock_search, mock_extract, mock_market, mock_comp, mock_swot, mock_mvp, mock_gtm):
         """Verify POST /api/v1/idea/validate processes single raw text input."""
         payload = IdeaCreateRequest(
             idea="I want to build an AI platform that helps students prepare for interviews."
@@ -283,6 +342,7 @@ def test_pytest_health():
     assert data["status"] == "healthy"
     assert "version" in data
 
+@patch("app.api.routes.idea.gtm_agent.execute", return_value=MOCK_GTM_DATA)
 @patch("app.api.routes.idea.mvp_agent.execute", return_value=MOCK_MVP_DATA)
 @patch("app.api.routes.idea.swot_agent.execute", return_value=MOCK_SWOT_DATA)
 @patch("app.api.routes.idea.competitor_agent.execute", return_value=MOCK_COMPETITOR_DATA)
@@ -290,7 +350,7 @@ def test_pytest_health():
 @patch("app.api.routes.idea.idea_agent.extract_idea", return_value=MOCK_EXTRACTED_IDEA)
 @patch("app.api.routes.idea.search_agent.execute", return_value=MOCK_SEARCH_RESULTS)
 @patch("app.api.routes.idea.llm_service.is_configured", return_value=True)
-def test_pytest_idea_validation(mock_config, mock_search, mock_extract, mock_market, mock_comp, mock_swot, mock_mvp):
+def test_pytest_idea_validation(mock_config, mock_search, mock_extract, mock_market, mock_comp, mock_swot, mock_mvp, mock_gtm):
     """Pytest hook for idea validation endpoint verification."""
     payload = IdeaCreateRequest(
         title="EcoLogix Cargo",
