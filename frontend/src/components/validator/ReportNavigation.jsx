@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckSquare, Compass, Grid, Rocket, ShieldAlert, Swords, TrendingUp } from 'lucide-react';
+import { Award, CheckSquare, Compass, Grid, MessageSquare, Rocket, ShieldAlert, Swords, TrendingUp } from 'lucide-react';
 
 export const REPORT_SECTIONS = [
   { id: 'report-overview', label: 'Overview', icon: Compass },
@@ -10,6 +10,7 @@ export const REPORT_SECTIONS = [
   { id: 'report-risks', label: 'Risks', icon: ShieldAlert },
   { id: 'report-gtm', label: 'Go-To-Market', icon: Rocket },
   { id: 'report-conclusion', label: 'Conclusion', icon: Award },
+  { id: 'report-advisor', label: 'Advisor', icon: MessageSquare },
 ];
 
 /**

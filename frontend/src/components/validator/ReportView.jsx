@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import Card from '@/components/common/Card';
 import Button from '@/components/common/Button';
+import AdvisorPanel from '@/components/validator/AdvisorPanel';
 import CompetitorCard from '@/components/validator/CompetitorCard';
 import CompetitorComparisonTable from '@/components/validator/CompetitorComparisonTable';
 import GoToMarketSection from '@/components/validator/GoToMarketSection';
@@ -594,6 +595,11 @@ export const ReportView = ({ report, onReset }) => {
                   'Strategic verdict indicates favorable commercial viability with disciplined execution.'}
               </p>
             </div>
+          </div>
+
+          {/* 9. ASK YOUR STARTUP ADVISOR */}
+          <div id="report-advisor" className="scroll-mt-24">
+            <AdvisorPanel report={report} />
           </div>
         </div>
       </div>

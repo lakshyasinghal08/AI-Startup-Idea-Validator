@@ -443,10 +443,40 @@ class MVPRecommendationOutput(BaseModel):
     success_criteria: list[MVPSuccessCriterion] = Field(default_factory=list)
 
 
+class AdvisorChatRequest(BaseModel):
+    """Request schema for Conversational Advisor follow-up questions."""
+    session_id: str = Field(..., min_length=1, max_length=120, description="Validation session or report ID")
+    message: str = Field(..., min_length=1, max_length=2000, description="Founder follow-up question")
+    report_context: dict[str, Any] | None = Field(
+        default=None,
+        description="Optional fallback report snapshot if session cache expired after restart",
+    )
+
+    @model_validator(mode="after")
+    def strip_inputs(self):
+        self.session_id = self.session_id.strip()
+        self.message = self.message.strip()
+        if not self.session_id:
+            raise ValueError("session_id cannot be empty.")
+        if not self.message:
+            raise ValueError("message cannot be empty.")
+        return self
+
+
 class ConversationalAdvisorOutput(BaseModel):
     """Contract for Milestone 3 Conversational Advisor follow-up turns."""
+    success: bool = Field(default=True)
     answer: str
     referenced_sections: list[str] = Field(default_factory=list)
     actionable_next_steps: list[str] = Field(default_factory=list)
+    follow_up_questions: list[str] = Field(default_factory=list)
     follow_up_prompts: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def sync_follow_ups(self):
+        if self.follow_up_questions and not self.follow_up_prompts:
+            self.follow_up_prompts = list(self.follow_up_questions)
+        elif self.follow_up_prompts and not self.follow_up_questions:
+            self.follow_up_questions = list(self.follow_up_prompts)
+        return self
 
