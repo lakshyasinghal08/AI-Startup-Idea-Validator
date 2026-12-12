@@ -63,8 +63,8 @@ export const AboutPage = () => {
             <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-1">
               <h4 className="font-semibold text-slate-900">3. Sequential Multi-Agent Orchestrator</h4>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Coordinates Idea Agent, Search Agent (Tavily), Market Agent, Competitor Agent, SWOT Agent,
-                and Report Synthesis cleanly in sequence.
+                Coordinates Idea, Search (Tavily), Market, Competitor, SWOT &amp; Risk, MVP Recommendation,
+                Go-To-Market Strategy, and Conversational Advisor cleanly through shared PipelineContext.
               </p>
             </div>
 

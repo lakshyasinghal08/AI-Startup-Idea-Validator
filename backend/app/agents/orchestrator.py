@@ -19,18 +19,10 @@ Milestone 3 Extensibility:
     registered via `register_stage()` without altering the core coordinator.
 """
 
-import os
-import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.agents.competitor_agent import CompetitorAgent, competitor_agent
 from app.agents.gtm_agent import GoToMarketStrategyAgent, gtm_agent

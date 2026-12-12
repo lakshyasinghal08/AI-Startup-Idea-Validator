@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, Cpu, FileText, Layers, Loader2, Rocket, Search, Swords, TrendingUp } from 'lucide-react';
+import { CheckCircle2, Circle, Cpu, Layers, Loader2, MessageSquare, Rocket, Search, ShieldCheck, Swords, TrendingUp } from 'lucide-react';
 
 const ORCHESTRATION_NODES = [
-  { key: 'idea', label: 'Idea Analysis', detail: 'Structured problem, audience & business model extraction', icon: Cpu },
-  { key: 'market', label: 'Market Research', detail: 'Live Tavily market queries, TAM/SAM/SOM & growth trends', icon: TrendingUp },
-  { key: 'competitor', label: 'Competitor Analysis', detail: 'Benchmarking real companies, pricing & market gaps', icon: Swords },
-  { key: 'swot', label: 'SWOT Analysis', detail: 'Strategic 4-quadrant strengths, weaknesses & risks', icon: Search },
-  { key: 'mvp', label: 'MVP Feature Roadmap', detail: 'Prioritized MoSCoW scope & tech stack recommendations', icon: Layers },
-  { key: 'gtm', label: 'Go-To-Market Strategy', detail: 'Beachhead wedge, pricing, channels & first 100 customers', icon: Rocket },
-  { key: 'report', label: 'Final Report', detail: 'Executive dashboard & consulting dossier assembly', icon: FileText },
+  { key: 'idea', label: 'Idea', detail: 'Structured problem, audience & business model extraction', icon: Cpu },
+  { key: 'search', label: 'Search', detail: 'Live multi-query Tavily web intelligence & source retrieval', icon: Search },
+  { key: 'market', label: 'Market', detail: 'TAM/SAM/SOM sizing, CAGR projections & growth drivers', icon: TrendingUp },
+  { key: 'competitor', label: 'Competitor', detail: 'Benchmarking real companies, pricing & competitive gaps', icon: Swords },
+  { key: 'swot', label: 'SWOT', detail: 'Strategic 4-quadrant strengths, weaknesses & venture risks', icon: ShieldCheck },
+  { key: 'mvp', label: 'MVP', detail: 'Lean MoSCoW feature scope, tech stack & pilot metrics', icon: Layers },
+  { key: 'gtm', label: 'Go-To-Market', detail: 'Beachhead market, pricing tiers, channels & first 100 plan', icon: Rocket },
+  { key: 'advisor', label: 'Conversational Advisor', detail: 'Interactive Q&A session context caching for follow-ups', icon: MessageSquare },
 ];
 
 export const ValidationLoadingState = ({ requestPhase = 'running' }) => {
@@ -39,7 +40,7 @@ export const ValidationLoadingState = ({ requestPhase = 'running' }) => {
         </h2>
         <p className="text-sm text-slate-600 max-w-lg mx-auto">
           Your startup idea has been sent to the FastAPI Multi-Agent Orchestrator. Real-time Tavily searches
-          and Groq LLM evaluations run in sequence and typically finish in 15&ndash;35 seconds.
+          and Groq LLM stages run sequentially and typically complete in 45&ndash;90 seconds.
         </p>
 
         {/* Honest Request Lifecycle Bar */}

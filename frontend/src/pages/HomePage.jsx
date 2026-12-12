@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Target, TrendingUp, Swords, Grid, Sparkles } from 'lucide-react';
+import { ArrowRight, Target, TrendingUp, Swords, Layers, Rocket, MessageSquare, Sparkles } from 'lucide-react';
 import Button from '@/components/common/Button';
 import Card from '@/components/common/Card';
 import IdeaInputCard from '@/components/validator/IdeaInputCard';
@@ -42,11 +42,25 @@ export const HomePage = () => {
         'Discovers existing market players with live evidence, comparing pricing, strengths, weaknesses, and defensive moats.',
     },
     {
-      icon: Grid,
+      icon: Layers,
       iconClass: 'text-purple-600 bg-purple-50 border-purple-100',
-      title: 'Strategic SWOT & Roadmap',
+      title: 'SWOT & Lean MVP Roadmap',
       description:
-        'Synthesizes an objective 4-quadrant SWOT assessment alongside a prioritized 30-to-90-day validation roadmap.',
+        'Synthesizes an evidence-backed SWOT risk matrix plus prioritized MoSCoW MVP features, tech stack, and pilot KPIs.',
+    },
+    {
+      icon: Rocket,
+      iconClass: 'text-indigo-600 bg-indigo-50 border-indigo-100',
+      title: 'Go-To-Market Launch Playbook',
+      description:
+        'Generates a capital-efficient ICP, beachhead wedge, pricing tiers, acquisition channels, and First 100 Customers roadmap.',
+    },
+    {
+      icon: MessageSquare,
+      iconClass: 'text-teal-600 bg-teal-50 border-teal-100',
+      title: 'Conversational AI Startup Advisor',
+      description:
+        'Ask multi-turn follow-up questions grounded strictly in your cached validation dossier without re-running web searches.',
     },
   ];
 
@@ -59,15 +73,15 @@ export const HomePage = () => {
     },
     {
       step: '02',
-      title: 'Sequential Agent Pipeline',
+      title: '8-Stage Sequential Pipeline',
       description:
-        'The orchestrator runs Idea, Search (Tavily), Market, and Competitor agents with evidence-first reasoning on Groq.',
+        'ValidationOrchestrator runs Idea, Search (Tavily), Market, Competitor, SWOT, MVP Recommendation, and Go-To-Market agents.',
     },
     {
       step: '03',
-      title: 'Review & Export Dossier',
+      title: 'Explore, Export & Ask Advisor',
       description:
-        'Inspect competitor matrices, market KPIs, strategic risks, and export as Markdown or PDF.',
+        'Inspect interactive dashboard cards, export as Markdown or PDF, and ask follow-up strategy questions via Conversational Advisor.',
     },
   ];
 
@@ -115,7 +129,7 @@ export const HomePage = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.map((feature) => (
             <Card
               key={feature.title}

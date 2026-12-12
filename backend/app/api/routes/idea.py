@@ -4,21 +4,7 @@ Startup Idea Validation API Routes
 Purpose:
     Exposes endpoints for submitting startup ideas, triggering the multi-agent
     validation pipeline, and retrieving consulting analysis dossiers.
-
-Milestone Notes:
-    - Milestone 1: Multi-agent execution pipeline orchestrating LLM extraction (Gemini/OpenAI/Groq),
-      Tavily search intelligence, market sizing, competitor moats, SWOT analysis, and 13-section report synthesis.
-    - Milestone 5: Persistent PostgreSQL database storage.
 """
-
-import os
-import sys
-
-# Ensure backend root directory is in sys.path for direct execution and package imports
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.agents.competitor_agent import competitor_agent
 from app.agents.gtm_agent import gtm_agent
@@ -131,6 +117,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
     market_data = orchestrated["market_analysis"]
     competitor_data = orchestrated["competitor_analysis"]
     swot_data = orchestrated.get("swot_analysis") or {}
+    mvp_data = orchestrated.get("mvp_recommendations")
     gtm_data = orchestrated.get("gtm_strategy")
 
     # Step 6: Report Synthesis Agent (16 Sections)
@@ -193,6 +180,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         swot=swot_obj,
         summary=report_dict.get("executive_summary", ""),
         market_sizing=report_dict.get("market_sizing", {}),
+        mvp_recommendations=mvp_data,
         gtm_strategy=gtm_data,
     )
 

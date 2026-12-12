@@ -9,6 +9,71 @@ const formatList = (items, prefix = '-') => {
   return items.map((item) => `${prefix} ${typeof item === 'string' ? item : JSON.stringify(item)}`).join('\n');
 };
 
+const formatMvpSection = (mvp) => {
+  if (!mvp) return '';
+
+  const lines = ['## MVP Feature Roadmap', ''];
+
+  if (mvp.core_value_proposition) {
+    lines.push(`**Core Value Proposition:** ${mvp.core_value_proposition}`);
+  }
+  if (mvp.estimated_mvp_timeline) {
+    lines.push(`**Estimated Timeline:** ${mvp.estimated_mvp_timeline}`);
+  }
+  lines.push('');
+
+  const buckets = [
+    ['Must Have Features', mvp.must_have_features],
+    ['Should Have Features', mvp.should_have_features],
+    ['Could Have Features', mvp.could_have_features],
+    ["Won't Have Features (Deferred)", mvp.wont_have_features],
+  ];
+
+  buckets.forEach(([label, list]) => {
+    if (Array.isArray(list) && list.length > 0) {
+      lines.push(`### ${label}`);
+      list.forEach((f) => {
+        lines.push(`- **${f.name}** (${f.implementation_effort || 'Medium'} effort): ${f.description || ''} — *${f.reasoning || ''}*`);
+      });
+      lines.push('');
+    }
+  });
+
+  if (Array.isArray(mvp.recommended_development_priority) && mvp.recommended_development_priority.length > 0) {
+    lines.push('### Recommended Build Order');
+    mvp.recommended_development_priority.forEach((p) => {
+      lines.push(`- **${p.phase}:** ${p.focus} — *${p.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(mvp.suggested_tech_stack) && mvp.suggested_tech_stack.length > 0) {
+    lines.push('### Suggested Tech Stack');
+    mvp.suggested_tech_stack.forEach((t) => {
+      lines.push(`- **${t.layer}:** ${t.technology} — *${t.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(mvp.validation_metrics) && mvp.validation_metrics.length > 0) {
+    lines.push('### Validation Metrics');
+    mvp.validation_metrics.forEach((m) => {
+      lines.push(`- **${m.metric}:** ${m.target} — *${m.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(mvp.success_criteria) && mvp.success_criteria.length > 0) {
+    lines.push('### Success Criteria');
+    mvp.success_criteria.forEach((c) => {
+      lines.push(`- **${c.criterion}** — *${c.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  return lines.join('\n');
+};
+
 const formatGtmSection = (gtm) => {
   if (!gtm) return '';
 
@@ -168,6 +233,7 @@ export const generateMarkdownReport = (report) => {
   const recs = report.recommendations || [];
   const risks = report.risks || report.potential_risks || [];
   const opps = report.opportunities || report.business_opportunities || [];
+  const mvpSection = formatMvpSection(report.mvp_recommendations);
   const gtmSection = formatGtmSection(report.gtm_strategy);
 
   const compSection =
@@ -254,6 +320,7 @@ export const generateMarkdownReport = (report) => {
     '## Strategic Recommendations',
     formatList(recs, '1.'),
     '',
+    ...(mvpSection ? [mvpSection] : []),
     ...(gtmSection ? [gtmSection] : []),
     '## Strategic Verdict & Final Conclusion',
     report.final_conclusion || '',

@@ -8,19 +8,9 @@ Purpose:
 """
 
 import json
-import os
-import sys
 import time
 from collections.abc import Callable
 from typing import Any, TypeVar
-
-from pydantic import BaseModel
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.core.logging import logger
 from app.prompt import GTM_STRATEGY_PROMPT
@@ -40,6 +30,15 @@ from app.schemas.idea_schema import (
     GTMSuccessMetric,
 )
 from app.services.llm_service import LLMService, llm_service
+from app.utils.helpers import (
+    clean_unique_strings,
+    serialize_model,
+    summarize_competitor_context,
+    summarize_idea_context,
+    summarize_market_context,
+    summarize_swot_context,
+)
+from pydantic import BaseModel
 
 TModel = TypeVar("TModel", bound=BaseModel)
 
@@ -53,36 +52,6 @@ class GoToMarketStrategyAgent:
     def __init__(self, service: LLMService | None = None):
         self.llm_service = service or llm_service
 
-    @staticmethod
-    def _to_dict(payload: BaseModel | dict[str, Any] | None) -> dict[str, Any]:
-        """Convert optional Pydantic model or mapping cleanly into a dictionary."""
-        if isinstance(payload, BaseModel):
-            return payload.model_dump()
-        if isinstance(payload, dict):
-            return payload
-        return {}
-
-    @staticmethod
-    def _clean_str_list(raw_values: Any, max_items: int = 5) -> list[str]:
-        """Normalize scalar/list string fields into a deduplicated list of non-empty strings."""
-        if isinstance(raw_values, str) and raw_values.strip():
-            candidates = [raw_values.strip()]
-        elif isinstance(raw_values, list):
-            candidates = [str(item).strip() for item in raw_values if str(item).strip()]
-        else:
-            candidates = []
-
-        seen: set[str] = set()
-        result: list[str] = []
-        for item in candidates:
-            norm = item.lower()
-            if norm not in seen:
-                seen.add(norm)
-                result.append(item)
-            if len(result) >= max_items:
-                break
-        return result
-
     @classmethod
     def _build_upstream_context(
         cls,
@@ -92,25 +61,11 @@ class GoToMarketStrategyAgent:
         mvp_data: BaseModel | dict[str, Any] | None,
     ) -> dict[str, dict[str, Any]]:
         """Assemble compact, token-efficient upstream stage summaries."""
-        market = cls._to_dict(market_data)
-        competitors = cls._to_dict(competitor_data)
-        swot = cls._to_dict(swot_data)
-        mvp = cls._to_dict(mvp_data)
-
-        direct_competitors = []
-        for comp in (competitors.get("direct_competitors") or [])[:5]:
-            if isinstance(comp, dict):
-                direct_competitors.append({
-                    "name": comp.get("name", ""),
-                    "pricing": comp.get("pricing", ""),
-                    "market_position": comp.get("market_position", ""),
-                    "weaknesses": (comp.get("weaknesses") or [])[:3],
-                })
-            elif isinstance(comp, str) and comp.strip():
-                direct_competitors.append({"name": comp.strip()})
+        mvp = serialize_model(mvp_data)
+        mvp_dict = mvp if isinstance(mvp, dict) else {}
 
         mvp_features = []
-        for feat in (mvp.get("must_have_features") or [])[:5]:
+        for feat in (mvp_dict.get("must_have_features") or [])[:5]:
             if isinstance(feat, dict):
                 mvp_features.append({
                     "name": feat.get("name", ""),
@@ -121,54 +76,18 @@ class GoToMarketStrategyAgent:
                 mvp_features.append({"name": feat.strip()})
 
         return {
-            "market": (
-                {
-                    "industry": market.get("industry", ""),
-                    "market_size": market.get("market_size", ""),
-                    "growth_rate": market.get("growth_rate") or market.get("cagr", ""),
-                    "tam": market.get("tam", ""),
-                    "sam": market.get("sam", ""),
-                    "som": market.get("som", ""),
-                    "customer_segments": (market.get("customer_segments") or [])[:5],
-                    "trends": (market.get("trends") or [])[:5],
-                    "opportunities": (market.get("opportunities") or [])[:5],
-                }
-                if market
-                else {"status": "Market analysis data not available."}
-            ),
-            "competitors": (
-                {
-                    "direct_competitors": direct_competitors,
-                    "market_gaps": (competitors.get("market_gaps") or [])[:4],
-                    "market_gap": competitors.get("market_gap", ""),
-                    "defensive_moats": (competitors.get("defensive_moats") or [])[:4],
-                    "comparison_summary": competitors.get("comparison_summary", ""),
-                }
-                if competitors
-                else {"status": "Competitor analysis data not available."}
-            ),
-            "swot": (
-                {
-                    "strengths": (swot.get("strengths") or [])[:4],
-                    "weaknesses": (swot.get("weaknesses") or [])[:4],
-                    "opportunities": (swot.get("opportunities") or [])[:4],
-                    "threats": (swot.get("threats") or [])[:4],
-                    "business_risks": (swot.get("business_risks") or [])[:3],
-                    "market_risks": (swot.get("market_risks") or [])[:3],
-                    "overall_strategic_summary": swot.get("overall_strategic_summary", ""),
-                }
-                if swot
-                else {"status": "SWOT analysis data not available."}
-            ),
+            "market": summarize_market_context(market_data),
+            "competitors": summarize_competitor_context(competitor_data),
+            "swot": summarize_swot_context(swot_data),
             "mvp": (
                 {
-                    "core_value_proposition": mvp.get("core_value_proposition")
-                    or mvp.get("core_value_loop", ""),
+                    "core_value_proposition": mvp_dict.get("core_value_proposition")
+                    or mvp_dict.get("core_value_loop", ""),
                     "must_have_features": mvp_features,
-                    "estimated_mvp_timeline": mvp.get("estimated_mvp_timeline", ""),
-                    "validation_metrics": (mvp.get("validation_metrics") or [])[:4],
+                    "estimated_mvp_timeline": mvp_dict.get("estimated_mvp_timeline", ""),
+                    "validation_metrics": (mvp_dict.get("validation_metrics") or [])[:4],
                 }
-                if mvp
+                if mvp_dict
                 else {"status": "MVP recommendation data not available."}
             ),
         }
@@ -222,8 +141,8 @@ class GoToMarketStrategyAgent:
             return GTMCustomerProfile(
                 persona_name=persona,
                 demographics_and_role=demographics,
-                core_pain_points=cls._clean_str_list(raw_icp.get("core_pain_points")),
-                buying_triggers=cls._clean_str_list(raw_icp.get("buying_triggers")),
+                core_pain_points=clean_unique_strings(raw_icp.get("core_pain_points"), max_items=5),
+                buying_triggers=clean_unique_strings(raw_icp.get("buying_triggers"), max_items=5),
                 reasoning=reasoning,
             )
         if isinstance(raw_icp, str) and raw_icp.strip():
@@ -251,7 +170,7 @@ class GoToMarketStrategyAgent:
             return raw_pricing
         if isinstance(raw_pricing, dict):
             model = str(raw_pricing.get("model") or default_model or "Freemium / Tiered SaaS").strip()
-            tiers = cls._clean_str_list(raw_pricing.get("recommended_tiers"))
+            tiers = clean_unique_strings(raw_pricing.get("recommended_tiers"), max_items=5)
             reasoning = str(
                 raw_pricing.get("reasoning")
                 or "Designed to maximize early pilot conversion while protecting unit margins."
@@ -397,8 +316,8 @@ class GoToMarketStrategyAgent:
                 "phase",
                 lambda d: {
                     "phase": str(d.get("phase") or d.get("name") or "").strip(),
-                    "objectives": cls._clean_str_list(d.get("objectives")),
-                    "actions": cls._clean_str_list(d.get("actions")),
+                    "objectives": clean_unique_strings(d.get("objectives"), max_items=5),
+                    "actions": clean_unique_strings(d.get("actions"), max_items=5),
                     "reasoning": str(d.get("reasoning") or default_reason).strip(),
                 },
                 lambda s: GTMLaunchPhase(phase=s, objectives=[s], actions=[], reasoning=default_reason),
@@ -498,27 +417,7 @@ class GoToMarketStrategyAgent:
         start_time = time.perf_counter()
         logger.info("[GTMAgent] Started for '%s'", title)
 
-        idea_context = {
-            "startup_name": title,
-            "industry": str(extracted_idea.get("industry") or "Technology & Services"),
-            "problem_statement": str(
-                extracted_idea.get("problem_statement")
-                or extracted_idea.get("problem")
-                or ""
-            ),
-            "proposed_solution": str(
-                extracted_idea.get("proposed_solution")
-                or extracted_idea.get("solution")
-                or ""
-            ),
-            "target_customers": str(
-                extracted_idea.get("target_customers")
-                or extracted_idea.get("target_users")
-                or ""
-            ),
-            "business_model": str(extracted_idea.get("business_model") or ""),
-            "value_proposition": str(extracted_idea.get("value_proposition") or ""),
-        }
+        idea_context = summarize_idea_context(extracted_idea, default_title=title)
         upstream = self._build_upstream_context(
             market_data=market_data,
             competitor_data=competitor_data,
@@ -578,8 +477,3 @@ REQUIREMENTS:
 
 # Singleton instance
 gtm_agent = GoToMarketStrategyAgent()
-
-
-if __name__ == "__main__":
-    agent = GoToMarketStrategyAgent()
-    print("GoToMarketStrategyAgent initialized cleanly:", agent.__class__.__name__)

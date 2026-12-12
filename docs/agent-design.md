@@ -1,117 +1,42 @@
 # Multi-Agent System Design Specification
 
 **Project:** AI-Based Startup Idea Validator with Market Analysis Assistance  
-**Program:** Infosys Springboard Virtual Internship 7.0 — Milestone 1  
-**Scope:** Milestone 1 Core Agents & Future Planned System Architecture  
+**Program:** Infosys Springboard Virtual Internship 7.0 — Milestones 1–3  
+**Scope:** Complete 8-Stage Multi-Agent Orchestrator & Conversational Advisor Architecture  
 
 ---
 
 ## 1. Overview
 
-The **AI Startup Idea Validator** uses specialized AI agents with strict boundaries and single responsibilities. Instead of a monolithic prompt, each agent operates over typed data schemas, ensuring verifiable data lineage, prompt isolation, and deterministic execution.
+The **AI Startup Idea Validator** uses specialized AI agents coordinated by `ValidationOrchestrator` over a shared `PipelineContext`. Each downstream stage consumes verified outputs from earlier stages without duplicate search or LLM passes.
 
 ---
 
-## 2. Milestone 1 Active Agent Pipeline
+## 2. Active 8-Stage Multi-Agent Pipeline
 
 ```mermaid
 graph TD
-    RawInput["Founder Input (Raw Startup Idea)"] --> Route["/api/v1/idea/validate Route"]
-    
-    subgraph ActiveAgents ["Milestone 1 Active Agents"]
-        Route --> IdeaAgent["1. Idea Agent"]
-        IdeaAgent --> LLMService["LLM Service (Groq / Gemini)"]
-        LLMService --> ExtractedModel["Structured Idea Attributes"]
-        
-        ExtractedModel --> SearchAgent["2. Search Agent"]
-        SearchAgent --> QueryGen["Targeted Market Query Generator"]
-        QueryGen --> TavilyService["Tavily Search Service"]
-        TavilyService --> LiveResults["Live Market Intelligence Snippets"]
-    end
-
-    subgraph FutureAgents ["Future Planned Features (Milestone 2+)"]
-        LiveResults -.-> MarketAgent["Market Agent (TAM/SAM/SOM Sizing)"]
-        LiveResults -.-> CompetitorAgent["Competitor Intelligence Agent"]
-        MarketAgent -.-> SWOTAgent["SWOT Analysis Agent"]
-        CompetitorAgent -.-> SWOTAgent
-        SWOTAgent -.-> ReportAgent["Report Agent (16-Section Dossier)"]
-    end
+    RawInput["Founder Input (Raw Startup Idea)"] --> Orchestrator["ValidationOrchestrator (PipelineContext)"]
+    Orchestrator --> IdeaAgent["1. IdeaAgent (Critical)"]
+    IdeaAgent --> SearchAgent["2. SearchAgent / Tavily (Critical)"]
+    SearchAgent --> MarketAgent["3. MarketAgent (Critical)"]
+    MarketAgent --> CompetitorAgent["4. CompetitorAgent (Critical)"]
+    CompetitorAgent --> SWOTAgent["5. SWOTAgent (Non-Critical Fallback)"]
+    SWOTAgent --> MVPAgent["6. MVPRecommendationAgent (Non-Critical Fallback)"]
+    MVPAgent --> GTMAgent["7. GoToMarketStrategyAgent (Non-Critical Fallback)"]
+    GTMAgent --> ReportAgent["ReportAgent + AdvisorService Cache"]
+    ReportAgent --> AdvisorAgent["8. AdvisorAgent (Cached Follow-Up Q&A)"]
 ```
 
 ---
 
-## 3. Milestone 1 Core Agents & Services
+## 3. Agent Directory
 
-### 3.1 Idea Agent (`app/agents/idea_agent.py`)
-* **Core Responsibility**: Deconstructs raw, unstructured founder idea text into structured, standardized venture attributes.
-* **LLM Engine**: Powered by `LLMService` (Groq LPU inference with fallback to Google Gemini).
-* **Input**: Unstructured string (e.g. `"I want to build an AI platform that helps students prepare for interviews"`).
-* **Output Schema**:
-  ```json
-  {
-    "startup_name": "Working title or brand name",
-    "industry": "Primary industry vertical (e.g. EdTech & Career Services)",
-    "problem_statement": "Core pain point identified",
-    "proposed_solution": "Description of the automated solution",
-    "target_customers": "Primary demographic or enterprise segment",
-    "business_model": "Monetization structure (e.g. B2C Freemium / B2B SaaS)",
-    "value_proposition": "Core differentiator and value proposition"
-  }
-  ```
-* **Error Behavior**: If no valid API key is configured (`GROQ_API_KEY` or `GEMINI_API_KEY`), the agent halts execution and returns a descriptive HTTP 400 error. It strictly forbids returning placeholder or fabricated mock data.
-
-### 3.2 Search Agent (`app/agents/search_agent.py`)
-* **Core Responsibility**: Transforms extracted startup attributes into targeted, multi-angle search queries and retrieves real-world market intelligence via Tavily.
-* **Search Engine**: Direct integration with Tavily AI Search API (`https://api.tavily.com/search`).
-* **Query Generation Strategy**:
-  Generates 5 distinct search vectors based on extracted context:
-  1. `"{startup_name}" {industry} {problem} market trends industry developments`
-  2. `"{startup_name}" {industry} {problem} market demand growth opportunities`
-  3. `"{startup_name}" {industry} {problem} competitors competing products alternative solutions`
-  4. `"{startup_name}" {industry} {problem} customer problems pain points unmet needs`
-  5. `"{startup_name}" {industry} {problem} industry gaps emerging opportunities`
-* **Output**:
-  Deduplicated list of real-world search items:
-  ```json
-  {
-    "title": "Article or Competitor Headline",
-    "url": "https://source-url.com",
-    "content": "Pre-cleaned, high-signal contextual snippet from the live web",
-    "score": 0.89
-  }
-  ```
-* **Error Behavior**: When `TAVILY_API_KEY` is missing or invalid, the agent halts and surfaces an immediate HTTP 400 error. It does not generate synthetic or fake search results.
-
----
-
-## 4. Foundation Services
-
-### 4.1 LLM Service (`app/services/llm_service.py`)
-* Provides unified execution across foundation models:
-  * **Groq Cloud** (`llama-3.3-70b-versatile`, `qwen/qwen3.8-27b`, `openai/gpt-oss-120b`).
-  * **Google Gemini** (`gemini-2.0-flash` / `gemini-1.5-flash`).
-* Guarantees strict JSON schema formatting.
-* Strictly rejects unauthenticated requests with `LLMConfigurationError`.
-
-### 4.2 Tavily Service (`app/services/tavily_service.py`)
-* Connects to the official Tavily REST API with configurable search depth (`basic` or `advanced`).
-* Validates URL syntax and filters out low-relevance results.
-* Strictly rejects unauthenticated requests with `TavilyConfigurationError`.
-
----
-
-## 5. Future Planned Features (Milestone 2 and Beyond)
-
-The following agents represent future extensions that will build upon Milestone 1's structured outputs:
-
-### 5.1 Market Agent (`market_agent.py`)
-* **Planned Responsibility**: Sizing the market using top-down industry databases and bottom-up arithmetic (TAM, SAM, SOM calculations and CAGR projections).
-
-### 5.2 Competitor Agent (`competitor_agent.py`)
-* **Planned Responsibility**: Mapping competitor landscape, categorizing direct vs. indirect competitors, identifying incumbent vulnerabilities, and scoring competitive moats.
-
-### 5.3 SWOT Agent (`swot_agent.py`)
-* **Planned Responsibility**: Synthesizing a 4-quadrant SWOT matrix (Strengths, Weaknesses, Opportunities, Threats) by cross-referencing internal idea feasibility against live market threats.
-
-### 5.4 Report Agent (`report_agent.py`)
-* **Planned Responsibility**: Aggregating all multi-agent findings into a 16-section management consulting brief with automated executive summary and PDF export.
+1. **Idea Agent (`app/agents/idea_agent.py`):** Extracts structured business dimensions via Groq LPU (`LLMService`).
+2. **Search Agent (`app/agents/search_agent.py`):** Executes parallel live web searches via `TavilySearchService`.
+3. **Market Agent (`app/agents/market_agent.py`):** Synthesizes TAM/SAM/SOM sizing, CAGR, trends, and segments grounded in search evidence.
+4. **Competitor Agent (`app/agents/competitor_agent.py`):** Extracts verified companies, offerings, pricing, market positions, strengths/weaknesses, gaps, and defensive moats.
+5. **SWOT & Risk Agent (`app/agents/swot_agent.py`):** Generates evidence-backed SWOT quadrants, categorized risks, severities, and mitigations (`SWOTRiskOutput`).
+6. **MVP Feature Recommendation Agent (`app/agents/mvp_agent.py`):** Produces prioritized MoSCoW scope, build order, pragmatic tech stack, timeline, metrics, and success criteria (`MVPRecommendationOutput`).
+7. **Go-To-Market Strategy Agent (`app/agents/gtm_agent.py`):** Formulates an early-stage 16-section launch playbook including ICP, beachhead wedge, pricing, channels, and First 100 Customers roadmap (`GoToMarketStrategyOutput`).
+8. **Conversational Advisor (`app/agents/advisor_agent.py` + `app/services/advisor_service.py`):** Answers multi-turn follow-up questions strictly from cached `PipelineContext` without re-running Tavily or upstream stages (`ConversationalAdvisorOutput`).

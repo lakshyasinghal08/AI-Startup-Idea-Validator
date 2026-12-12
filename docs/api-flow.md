@@ -12,9 +12,12 @@ Base URL: `/api/v1`
 | Method | Endpoint | Description | Status |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/health/` | Service health status, environment, and timestamp | Complete |
-| `POST` | `/api/v1/idea/validate` | Submit idea for multi-agent validation & 13-section report | Complete |
+| `POST` | `/api/v1/idea/validate` | Trigger full 7-stage validation pipeline (`Idea` → `Search` → `Market` → `Competitor` → `SWOT` → `MVP` → `Go-To-Market`) and cache advisor session | Complete |
 | `GET` | `/api/v1/idea/{idea_id}` | Retrieve past idea validation consulting dossier | Complete (In-Memory) |
 | `POST` | `/api/v1/search/market` | Trigger direct market search query via Tavily | Complete |
+| `POST` | `/api/v1/advisor/chat` | Conversational follow-up Q&A backed strictly by cached `PipelineContext` (alias: `POST /advisor/chat`) | Complete |
+| `GET` | `/api/v1/advisor/session/{session_id}` | Inspect cached advisor session availability and conversation history | Complete |
+| `DELETE` | `/api/v1/advisor/session/{session_id}` | Clear advisor chat history while retaining cached report context | Complete |
 
 ---
 
@@ -24,36 +27,25 @@ Base URL: `/api/v1`
 sequenceDiagram
     autonumber
     actor Founder as Startup Founder
-    participant UI as React Frontend (Single Textarea)
-    participant Gateway as FastAPI Router (/idea/validate)
-    participant IdeaAgent as 1. IdeaAgent (LLM Extraction)
-    participant SearchAgent as 2. SearchAgent (Tavily Search)
-    participant MarketAgent as 3. MarketAgent (TAM/SAM/SOM)
-    participant CompetitorAgent as 4. CompetitorAgent (Moats)
-    participant SWOTAgent as 5. SWOTAgent (Matrix)
-    participant ReportAgent as 6. ReportAgent (13 Sections)
+    participant UI as React Frontend
+    participant Orch as ValidationOrchestrator
+    participant Upstream as Idea -> Search -> Market -> Competitor -> SWOT -> MVP -> GTM
+    participant Report as ReportAgent
+    participant Cache as AdvisorService (PipelineContext Cache)
+    participant Advisor as AdvisorAgent
 
-    Founder->>UI: Enter idea into single textarea & click Submit
-    UI->>Gateway: POST /api/v1/idea/validate { "idea": "..." }
-    
-    rect rgb(240, 248, 255)
-        note over Gateway,ReportAgent: Autonomous Multi-Agent Pipeline
-        Gateway->>IdeaAgent: extract_idea(raw_idea) via Gemini / OpenAI / Groq
-        IdeaAgent-->>Gateway: Structured venture attributes (problem, solution, audience, industry, model)
-        Gateway->>SearchAgent: execute(name, industry, problem) via Tavily Search API
-        SearchAgent-->>Gateway: Live web intelligence snippets & competitor signals
-        Gateway->>MarketAgent: execute(venture, search_snippets)
-        MarketAgent-->>Gateway: TAM, SAM, SOM, CAGR, and market demand drivers
-        Gateway->>CompetitorAgent: execute(venture, search_snippets)
-        CompetitorAgent-->>Gateway: Incumbent profiles, direct/indirect competitors, defensive moats
-        Gateway->>SWOTAgent: execute(venture, market_data, competitor_data)
-        SWOTAgent-->>Gateway: 4-Quadrant Strategic SWOT Matrix
-        Gateway->>ReportAgent: compile_report(...)
-        ReportAgent-->>Gateway: Synthesized 13-Section Management Consulting Dossier
-    end
+    Founder->>UI: Enter startup idea & click Validate
+    UI->>Orch: POST /api/v1/idea/validate { "idea": "..." }
+    Orch->>Upstream: Execute sequential agents through PipelineContext
+    Upstream-->>Orch: Market, Competitor, SWOT, MVPRecommendationOutput & GoToMarketStrategyOutput
+    Orch->>Report: Compile validation dossier & scores
+    Report->>Cache: store_session(session_id, PipelineContext, report)
+    Cache-->>UI: 200 OK (ApiResponse[IdeaValidationResponse])
 
-    Gateway-->>UI: 200 OK (ApiResponse[IdeaValidationResponse])
-    UI-->>Founder: Render McKinsey/Deloitte-Style Consulting Report
+    Founder->>UI: Ask follow-up question in "Ask Your AI Startup Advisor"
+    UI->>Cache: POST /api/v1/advisor/chat { session_id, message }
+    Cache->>Advisor: answer using cached PipelineContext + history (zero Tavily calls)
+    Advisor-->>UI: 200 OK (ConversationalAdvisorOutput)
 ```
 
 ---

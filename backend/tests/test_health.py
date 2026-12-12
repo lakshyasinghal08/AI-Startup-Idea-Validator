@@ -210,6 +210,7 @@ class TestHealthAndRoutes(unittest.TestCase):
         self.assertGreater(len(response.data.swot.opportunities), 0)
         self.assertGreater(len(response.data.swot.threats), 0)
         self.assertIn("tam", response.data.market_sizing)
+        self.assertEqual(response.data.mvp_recommendations, MOCK_MVP_DATA)
         self.assertEqual(response.data.gtm_strategy, MOCK_GTM_DATA)
 
     @patch("app.api.routes.idea.gtm_agent.execute", side_effect=RuntimeError("Transient GTM error"))
@@ -324,6 +325,8 @@ class TestHealthAndRoutes(unittest.TestCase):
             "/api/v1/idea/validate",
             "/api/v1/idea/{idea_id}",
             "/api/v1/search/market",
+            "/api/v1/advisor/chat",
+            "/advisor/chat",
             "/docs",
             "/openapi.json",
         ]
@@ -370,6 +373,7 @@ def test_pytest_routes():
     assert "/api/v1/health/" in paths
     assert "/api/v1/idea/validate" in paths
     assert "/api/v1/search/market" in paths
+    assert "/api/v1/advisor/chat" in paths
 
 
 if __name__ == "__main__":

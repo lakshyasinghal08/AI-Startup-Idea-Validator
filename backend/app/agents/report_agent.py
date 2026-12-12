@@ -3,19 +3,10 @@ Report Synthesis Agent
 ======================
 Purpose:
     Synthesizes research findings from Idea, Search, Market, Competitor,
-    and SWOT agents into a top-tier management consulting dossier (McKinsey/BCG style)
-    covering all 16 required business validation sections.
+    and SWOT agents into a management consulting dossier.
 """
 
-import os
-import sys
 from typing import Any
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.core.logging import logger
 
