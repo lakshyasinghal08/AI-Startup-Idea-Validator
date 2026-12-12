@@ -8,19 +8,17 @@ Purpose:
 """
 
 import json
-import os
-import sys
 from typing import Any
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.core.logging import logger
 from app.prompt import SWOT_RISK_ANALYSIS_PROMPT
 from app.services.llm_service import LLMService, llm_service
+from app.utils.helpers import (
+    clean_unique_strings,
+    summarize_competitor_context,
+    summarize_idea_context,
+    summarize_market_context,
+)
 
 
 class SWOTAgent:
@@ -31,81 +29,6 @@ class SWOTAgent:
 
     def __init__(self, service: LLMService | None = None):
         self.llm_service = service or llm_service
-
-    @staticmethod
-    def _clean_unique_list(value: Any, fallback: list[str] | None = None) -> list[str]:
-        """Normalize scalar/list input into a deduplicated list of non-empty strings."""
-        items: list[str] = []
-        if isinstance(value, str) and value.strip():
-            items = [value.strip()]
-        elif isinstance(value, list):
-            for entry in value:
-                if isinstance(entry, str) and entry.strip():
-                    items.append(entry.strip())
-                elif isinstance(entry, dict):
-                    text = entry.get("description") or entry.get("risk") or entry.get("summary") or ""
-                    if isinstance(text, str) and text.strip():
-                        items.append(text.strip())
-
-        seen: set[str] = set()
-        deduped: list[str] = []
-        for item in items:
-            norm = item.lower()
-            if norm not in seen:
-                seen.add(norm)
-                deduped.append(item)
-
-        if not deduped and fallback:
-            return list(fallback)
-        return deduped
-
-    @staticmethod
-    def _summarize_market_context(market_data: dict[str, Any] | None) -> dict[str, Any]:
-        """Extract compact, high-signal market context for prompt token efficiency."""
-        if not isinstance(market_data, dict) or not market_data:
-            return {"status": "Market analysis data not available."}
-
-        return {
-            "industry": market_data.get("industry", ""),
-            "market_size": market_data.get("market_size", ""),
-            "growth_rate": market_data.get("growth_rate") or market_data.get("cagr", ""),
-            "tam": market_data.get("tam", ""),
-            "sam": market_data.get("sam", ""),
-            "som": market_data.get("som", ""),
-            "customer_segments": market_data.get("customer_segments", [])[:5],
-            "trends": market_data.get("trends", [])[:5],
-            "opportunities": market_data.get("opportunities", [])[:5],
-            "challenges": market_data.get("challenges", [])[:5],
-        }
-
-    @staticmethod
-    def _summarize_competitor_context(competitor_data: dict[str, Any] | None) -> dict[str, Any]:
-        """Extract compact competitor context for strategic SWOT & risk inference."""
-        if not isinstance(competitor_data, dict) or not competitor_data:
-            return {"status": "Competitor analysis data not available."}
-
-        direct_summary = []
-        for comp in (competitor_data.get("direct_competitors") or [])[:5]:
-            if isinstance(comp, dict):
-                direct_summary.append({
-                    "name": comp.get("name", ""),
-                    "offering": comp.get("offering", ""),
-                    "pricing": comp.get("pricing", ""),
-                    "market_position": comp.get("market_position", ""),
-                    "strengths": comp.get("strengths", [])[:3],
-                    "weaknesses": comp.get("weaknesses", [])[:3],
-                })
-            elif isinstance(comp, str):
-                direct_summary.append({"name": comp})
-
-        return {
-            "direct_competitors": direct_summary,
-            "market_gaps": competitor_data.get("market_gaps", [])[:4],
-            "market_gap": competitor_data.get("market_gap", ""),
-            "competitive_risks": competitor_data.get("risks", [])[:4],
-            "defensive_moats": competitor_data.get("defensive_moats", [])[:4],
-            "comparison_summary": competitor_data.get("comparison_summary", ""),
-        }
 
     def execute(
         self,
@@ -128,17 +51,9 @@ class SWOTAgent:
         )
         logger.info("[SWOTAgent] Generating SWOT Analysis for '%s'", title)
 
-        idea_context = {
-            "startup_name": title,
-            "industry": extracted_idea.get("industry", "Technology & Services"),
-            "problem_statement": extracted_idea.get("problem_statement") or extracted_idea.get("problem", ""),
-            "proposed_solution": extracted_idea.get("proposed_solution") or extracted_idea.get("solution", ""),
-            "target_customers": extracted_idea.get("target_customers") or extracted_idea.get("target_users", ""),
-            "business_model": extracted_idea.get("business_model", ""),
-            "value_proposition": extracted_idea.get("value_proposition", ""),
-        }
-        market_context = self._summarize_market_context(market_data)
-        competitor_context = self._summarize_competitor_context(competitor_data)
+        idea_context = summarize_idea_context(extracted_idea, default_title=title)
+        market_context = summarize_market_context(market_data)
+        competitor_context = summarize_competitor_context(competitor_data)
 
         user_prompt = f"""Perform an evidence-grounded SWOT and Risk Analysis for this venture.
 
@@ -172,21 +87,21 @@ REQUIREMENTS:
         if not any(k in result for k in ("strengths", "weaknesses", "opportunities", "threats")):
             raise ValueError("SWOT analysis response is missing required SWOT quadrant fields.")
 
-        strengths = self._clean_unique_list(result.get("strengths"))
-        weaknesses = self._clean_unique_list(result.get("weaknesses"))
-        opportunities = self._clean_unique_list(result.get("opportunities"))
-        threats = self._clean_unique_list(result.get("threats"))
+        strengths = clean_unique_strings(result.get("strengths"))
+        weaknesses = clean_unique_strings(result.get("weaknesses"))
+        opportunities = clean_unique_strings(result.get("opportunities"))
+        threats = clean_unique_strings(result.get("threats"))
 
-        business_risks = self._clean_unique_list(result.get("business_risks"))
-        technical_risks = self._clean_unique_list(result.get("technical_risks"))
-        market_risks = self._clean_unique_list(result.get("market_risks"))
-        regulatory_risks = self._clean_unique_list(result.get("regulatory_risks"))
+        business_risks = clean_unique_strings(result.get("business_risks"))
+        technical_risks = clean_unique_strings(result.get("technical_risks"))
+        market_risks = clean_unique_strings(result.get("market_risks"))
+        regulatory_risks = clean_unique_strings(result.get("regulatory_risks"))
 
         risk_severity = result.get("risk_severity") or "Moderate"
         if not isinstance(risk_severity, (str, dict)):
             risk_severity = "Moderate"
 
-        mitigations = self._clean_unique_list(
+        mitigations = clean_unique_strings(
             result.get("risk_mitigation_recommendations") or result.get("mitigation_strategies")
         )
         strategic_summary = str(result.get("overall_strategic_summary") or "").strip()
@@ -211,8 +126,3 @@ REQUIREMENTS:
 
 # Singleton instance
 swot_agent = SWOTAgent()
-
-
-if __name__ == "__main__":
-    agent = SWOTAgent()
-    print("SWOTAgent initialized cleanly:", agent.__class__.__name__)

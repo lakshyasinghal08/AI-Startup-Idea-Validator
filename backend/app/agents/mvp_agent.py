@@ -9,18 +9,8 @@ Purpose:
 """
 
 import json
-import os
-import sys
 import time
 from typing import Any
-
-from pydantic import BaseModel
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.core.logging import logger
 from app.prompt import MVP_RECOMMENDATION_PROMPT
@@ -33,6 +23,13 @@ from app.schemas.idea_schema import (
     MVPValidationMetric,
 )
 from app.services.llm_service import LLMService, llm_service
+from app.utils.helpers import (
+    summarize_competitor_context,
+    summarize_idea_context,
+    summarize_market_context,
+    summarize_swot_context,
+)
+from pydantic import BaseModel
 
 
 class MVPRecommendationAgent:
@@ -43,76 +40,6 @@ class MVPRecommendationAgent:
 
     def __init__(self, service: LLMService | None = None):
         self.llm_service = service or llm_service
-
-    @staticmethod
-    def _summarize_market_context(market_data: dict[str, Any] | None) -> dict[str, Any]:
-        """Extract compact, high-signal market context for prompt efficiency."""
-        if not isinstance(market_data, dict) or not market_data:
-            return {"status": "Market analysis data not available."}
-
-        return {
-            "industry": market_data.get("industry", ""),
-            "market_size": market_data.get("market_size", ""),
-            "growth_rate": market_data.get("growth_rate") or market_data.get("cagr", ""),
-            "customer_segments": (market_data.get("customer_segments") or [])[:5],
-            "trends": (market_data.get("trends") or [])[:5],
-            "opportunities": (market_data.get("opportunities") or [])[:5],
-            "challenges": (market_data.get("challenges") or [])[:5],
-        }
-
-    @staticmethod
-    def _summarize_competitor_context(competitor_data: dict[str, Any] | None) -> dict[str, Any]:
-        """Extract key competitor gaps, strengths, and pricing benchmarks."""
-        if not isinstance(competitor_data, dict) or not competitor_data:
-            return {"status": "Competitor analysis data not available."}
-
-        competitors_summary: list[dict[str, Any]] = []
-        for comp in (competitor_data.get("direct_competitors") or [])[:5]:
-            if isinstance(comp, dict):
-                competitors_summary.append({
-                    "name": comp.get("name", ""),
-                    "offering": comp.get("offering", ""),
-                    "pricing": comp.get("pricing", ""),
-                    "strengths": (comp.get("strengths") or [])[:3],
-                    "weaknesses": (comp.get("weaknesses") or [])[:3],
-                })
-            elif isinstance(comp, str) and comp.strip():
-                competitors_summary.append({"name": comp.strip()})
-
-        return {
-            "direct_competitors": competitors_summary,
-            "market_gaps": (competitor_data.get("market_gaps") or [])[:5],
-            "market_gap": competitor_data.get("market_gap", ""),
-            "unique_opportunities": (competitor_data.get("unique_opportunities") or [])[:4],
-            "defensive_moats": (competitor_data.get("defensive_moats") or [])[:4],
-            "comparison_summary": competitor_data.get("comparison_summary", ""),
-        }
-
-    @staticmethod
-    def _summarize_swot_context(swot_data: BaseModel | dict[str, Any] | None) -> dict[str, Any]:
-        """Extract compact SWOT quadrants, key risks, and mitigations."""
-        if isinstance(swot_data, BaseModel):
-            swot_dict = swot_data.model_dump()
-        elif isinstance(swot_data, dict):
-            swot_dict = swot_data
-        else:
-            return {"status": "SWOT analysis data not available."}
-
-        if not swot_dict:
-            return {"status": "SWOT analysis data not available."}
-
-        return {
-            "strengths": (swot_dict.get("strengths") or [])[:4],
-            "weaknesses": (swot_dict.get("weaknesses") or [])[:4],
-            "opportunities": (swot_dict.get("opportunities") or [])[:4],
-            "threats": (swot_dict.get("threats") or [])[:4],
-            "technical_risks": (swot_dict.get("technical_risks") or [])[:3],
-            "business_risks": (swot_dict.get("business_risks") or [])[:3],
-            "risk_mitigation_recommendations": (
-                swot_dict.get("risk_mitigation_recommendations") or []
-            )[:4],
-            "overall_strategic_summary": swot_dict.get("overall_strategic_summary", ""),
-        }
 
     @staticmethod
     def _normalize_feature_bucket(
@@ -373,30 +300,10 @@ class MVPRecommendationAgent:
         start_time = time.perf_counter()
         logger.info("[MVPAgent] Started for '%s'", title)
 
-        idea_context = {
-            "startup_name": title,
-            "industry": extracted_idea.get("industry", "Technology & Services"),
-            "problem_statement": (
-                extracted_idea.get("problem_statement")
-                or extracted_idea.get("problem")
-                or ""
-            ),
-            "proposed_solution": (
-                extracted_idea.get("proposed_solution")
-                or extracted_idea.get("solution")
-                or ""
-            ),
-            "target_customers": (
-                extracted_idea.get("target_customers")
-                or extracted_idea.get("target_users")
-                or ""
-            ),
-            "business_model": extracted_idea.get("business_model", ""),
-            "value_proposition": extracted_idea.get("value_proposition", ""),
-        }
-        market_context = self._summarize_market_context(market_data)
-        competitor_context = self._summarize_competitor_context(competitor_data)
-        swot_context = self._summarize_swot_context(swot_data)
+        idea_context = summarize_idea_context(extracted_idea, default_title=title)
+        market_context = summarize_market_context(market_data)
+        competitor_context = summarize_competitor_context(competitor_data)
+        swot_context = summarize_swot_context(swot_data)
 
         user_prompt = f"""Design a lean, validation-first MVP Feature Recommendation roadmap for this startup.
 
@@ -490,8 +397,3 @@ REQUIREMENTS:
 
 # Singleton instance
 mvp_agent = MVPRecommendationAgent()
-
-
-if __name__ == "__main__":
-    agent = MVPRecommendationAgent()
-    print("MVPRecommendationAgent initialized cleanly:", agent.__class__.__name__)

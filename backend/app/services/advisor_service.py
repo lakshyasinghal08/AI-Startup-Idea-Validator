@@ -7,25 +7,21 @@ Purpose:
     questions exclusively to AdvisorAgent without re-running upstream agents.
 """
 
-import os
-import sys
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any
 
-from pydantic import BaseModel
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
-
 from app.agents.advisor_agent import AdvisorAgent, advisor_agent
 from app.agents.orchestrator import PipelineContext
 from app.core.logging import logger
 from app.schemas.idea_schema import ConversationalAdvisorOutput
+from app.utils.helpers import (
+    serialize_model,
+    summarize_competitor_context,
+    summarize_market_context,
+    summarize_swot_context,
+)
 
 
 class AdvisorSessionNotFoundError(Exception):
@@ -62,9 +58,7 @@ class AdvisorService:
     @staticmethod
     def _serialize_value(value: Any) -> Any:
         """Convert Pydantic models cleanly into plain dictionaries for JSON prompting."""
-        if isinstance(value, BaseModel):
-            return value.model_dump()
-        return value
+        return serialize_model(value)
 
     @classmethod
     def build_advisor_context(
@@ -129,24 +123,10 @@ class AdvisorService:
             if isinstance(item, dict)
         ]
 
+        if not mvp_data and report.get("mvp_recommendations"):
+            mvp_data = serialize_model(report.get("mvp_recommendations")) or {}
         if not gtm_data and report.get("gtm_strategy"):
-            gtm_data = cls._serialize_value(report.get("gtm_strategy")) or {}
-
-        # Compact market & competitor subtrees while preserving concrete numbers/names
-        compact_competitors = []
-        for comp in (competitor_data.get("direct_competitors") or [])[:6]:
-            if isinstance(comp, dict):
-                compact_competitors.append({
-                    "name": comp.get("name", ""),
-                    "offering": comp.get("offering", ""),
-                    "pricing": comp.get("pricing", ""),
-                    "market_position": comp.get("market_position", ""),
-                    "strengths": (comp.get("strengths") or [])[:3],
-                    "weaknesses": (comp.get("weaknesses") or [])[:3],
-                    "source": comp.get("source", ""),
-                })
-            elif isinstance(comp, str):
-                compact_competitors.append({"name": comp})
+            gtm_data = serialize_model(report.get("gtm_strategy")) or {}
 
         advisor_context: dict[str, Any] = {
             "startup_idea": {
@@ -161,24 +141,16 @@ class AdvisorService:
             },
             "search_results": compact_search,
             "market_analysis": {
+                **summarize_market_context(market_data),
                 "tam": market_data.get("tam") or report.get("market_sizing", {}).get("tam", ""),
                 "sam": market_data.get("sam") or report.get("market_sizing", {}).get("sam", ""),
                 "som": market_data.get("som") or report.get("market_sizing", {}).get("som", ""),
                 "cagr": market_data.get("cagr") or market_data.get("growth_rate", ""),
-                "market_size": market_data.get("market_size", ""),
                 "trends": (market_data.get("trends") or report.get("market_trends") or [])[:6],
-                "opportunities": (market_data.get("opportunities") or [])[:5],
-                "challenges": (market_data.get("challenges") or [])[:5],
                 "research_summary": market_data.get("research_summary") or report.get("market_research", ""),
             },
-            "competitor_analysis": {
-                "direct_competitors": compact_competitors,
-                "market_gap": competitor_data.get("market_gap", ""),
-                "market_gaps": (competitor_data.get("market_gaps") or [])[:5],
-                "defensive_moats": (competitor_data.get("defensive_moats") or [])[:5],
-                "comparison_summary": competitor_data.get("comparison_summary", ""),
-            },
-            "swot_analysis": swot_data if swot_data else {"status": "SWOT analysis not available."},
+            "competitor_analysis": summarize_competitor_context(competitor_data),
+            "swot_analysis": summarize_swot_context(swot_data),
             "mvp_recommendations": mvp_data if mvp_data else {"status": "MVP recommendations not available."},
             "gtm_strategy": gtm_data if gtm_data else {"status": "Go-To-Market strategy not available."},
             "report_scores": report.get("scores") or {},

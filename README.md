@@ -45,7 +45,7 @@ The system is deployed and fully accessible in production across independent clo
 | :---: | :--- | :---: | :---: |
 | **Milestone 1** | Decoupled client-server architecture, single-input UI, `IdeaAgent` extraction, `SearchAgent` live Tavily queries, strict error validation, zero synthetic data, and GitHub Actions CI. | Sprint 1 | ✅ **Completed** |
 | **Milestone 2** | Multi-Agent Intelligence Pipeline: `MarketAgent` quantitative sizing/trends, `CompetitorAgent` real competitor benchmarking, `SWOTAgent` 4-quadrant strategic matrix, `ReportAgent` 16-section dossier synthesis, Vercel SPA routing, and live staging on Render. | Sprint 2 | ✅ **Completed** |
-| **Milestone 3** | Advanced Agent Orchestrator (LangGraph/StateGraph), dynamic human-in-the-loop review, automated market alert crons, and custom risk-scoring models. | Sprint 3 | 🚧 **Planned** |
+| **Milestone 3** | Orchestrated Multi-Agent Intelligence & Advisory: `ValidationOrchestrator` + `PipelineContext`, LLM-backed `SWOTAgent`, lean `MVPRecommendationAgent`, 16-section `GoToMarketStrategyAgent`, `AdvisorService` + `AdvisorAgent` (`POST /api/v1/advisor/chat`), and updated React dashboard, navigation, pipeline visualization & exports. | Sprint 3 | ✅ **Completed** |
 | **Milestone 4** | Downloadable PDF/DOCX consulting reports, interactive investor pitch decks, and dynamic market telemetry charts. | Sprint 4 | 📅 **Backlog** |
 | **Milestone 5** | Persistent PostgreSQL storage, SQLAlchemy ORM, OAuth2 user authentication, team collaboration workspaces, and saved report history. | Sprint 5 | 📅 **Backlog** |
 
@@ -72,37 +72,51 @@ The validation pipeline executes in a strict evidence-driven pipeline where each
 [ User Startup Idea ]
          │
          ▼
-┌──────────────────┐
-│    Idea Agent    │ ───► Uses Groq LLM to extract structured business dimensions:
-└──────────────────┘      problem, solution, target customers, industry, business model
+┌──────────────────────┐
+│  1. Idea Agent       │ ───► Groq LLM extracts structured business attributes
+└──────────────────────┘
          │
          ▼
-┌──────────────────┐
-│   Search Agent   │ ───► Executes 3 concurrent multi-vector queries via Tavily AI Search:
-└──────────────────┘      retrieves live market evidence, sizing data, and competitors
+┌──────────────────────┐
+│  2. Search Agent     │ ───► Live parallel queries via Tavily AI Search API
+└──────────────────────┘
          │
          ▼
-┌──────────────────┐
-│   Market Agent   │ ───► Analyzes TAM/SAM/SOM sizing, CAGR growth rates, demand drivers,
-└──────────────────┘      and emerging industry tailwinds grounded strictly in evidence
+┌──────────────────────┐
+│  3. Market Agent     │ ───► TAM/SAM/SOM sizing, CAGR & market trends
+└──────────────────────┘
          │
          ▼
-┌──────────────────┐
-│ Competitor Agent │ ───► Discovers real existing companies, benchmarks offerings,
-└──────────────────┘      extracts strengths/weaknesses/pricing, and identifies market gaps
+┌──────────────────────┐
+│  4. Competitor Agent │ ───► Real competitor benchmarking, pricing, gaps & moats
+└──────────────────────┘
          │
          ▼
-┌──────────────────┐
-│    SWOT Agent    │ ───► Synthesizes internal/external 4-quadrant strategic matrix
-└──────────────────┘
+┌──────────────────────┐
+│  5. SWOT Agent       │ ───► Evidence-grounded 4-quadrant SWOT & venture risks
+└──────────────────────┘
          │
          ▼
-┌──────────────────┐
-│   Report Agent   │ ───► Compiles 16-section management consulting dossier
-└──────────────────┘      with composite feasibility score (0–100) & strategic verdict
+┌──────────────────────┐
+│  6. MVP Agent        │ ───► MoSCoW feature scope, tech stack & validation metrics
+└──────────────────────┘
          │
          ▼
-[ Structured JSON Response ]
+┌──────────────────────┐
+│  7. Go-To-Market     │ ───► ICP, beachhead, pricing, channels & First 100 plan
+└──────────────────────┘
+         │
+         ▼
+┌──────────────────────┐      ┌────────────────────────────┐
+│    Report Agent      │ ───► │  PipelineContext Session   │
+└──────────────────────┘      │  Cache (AdvisorService)    │
+         │                    └────────────────────────────┘
+         ▼                                  │
+[ Structured JSON Response ]                ▼
+                              ┌────────────────────────────┐
+                              │  8. Conversational Advisor │
+                              │  POST /api/v1/advisor/chat │
+                              └────────────────────────────┘
 ```
 
 ---
@@ -157,11 +171,14 @@ Frontend Displays McKinsey/BCG-Grade Validation Report
 | Agent | Purpose | Primary Inputs | Standardized Outputs |
 | :--- | :--- | :--- | :--- |
 | **Idea Agent** | Deconstructs unstructured natural language ideas into structured business parameters. | Raw idea text string | `{ "startup_name", "industry", "problem", "solution", "target_users", "business_model", "value_proposition" }` |
-| **Search Agent** | Formulates targeted research queries and collects real-time web intelligence snippets. | Startup metadata, industry, problem/solution statement | `{ "search_results": [...], "sources": [...], "urls": [...] }` (15 deduplicated web snippets) |
-| **Market Agent** | Estimates addressable market scale, growth rates, customer personas, and demand signals. | Structured Idea JSON + Tavily search snippets | `{ "industry", "market_size", "growth_rate", "customer_segments", "trends", "tam", "sam", "som", "cagr", "opportunities", "challenges" }` |
-| **Competitor Agent** | Identifies real commercial competitors, benchmarks features, extracts pricing, and maps market gaps. | Structured Idea JSON + Tavily search snippets | `{ "direct_competitors", "indirect_competitors", "competitors", "strengths", "weaknesses", "market_gaps", "market_gap", "recommendation", "defensive_moats" }` |
-| **SWOT Agent** | Generates an objective 4-quadrant strategic assessment matrix. | Structured Idea + Market Data + Competitor Data | `{ "strengths": [...], "weaknesses": [...], "opportunities": [...], "threats": [...] }` |
-| **Report Agent** | Synthesizes all multi-agent findings into a 16-section management consulting brief with scores. | All upstream agent outputs | 16-section consulting dossier (`executive_summary`, `market_analysis`, `competitor_analysis`, `swot_analysis`, scores, recommendations, final conclusion) |
+| **Search Agent** | Formulates targeted research queries and collects real-time web intelligence snippets. | Startup metadata, industry, problem/solution statement | Deduplicated live Tavily search snippets (`title`, `url`, `content`, `score`) |
+| **Market Agent** | Estimates addressable market scale, growth rates, customer personas, and demand signals. | Structured Idea JSON + Tavily search snippets | `tam`, `sam`, `som`, `cagr`, `customer_segments`, `trends`, `opportunities`, `challenges` |
+| **Competitor Agent** | Identifies real commercial competitors, benchmarks features, extracts pricing, and maps market gaps. | Structured Idea JSON + Tavily search snippets + Market data | `direct_competitors`, `market_gaps`, `defensive_moats`, `comparison_summary` |
+| **SWOT Agent** | Generates evidence-grounded SWOT quadrants, categorized risks, severities, and mitigations. | Structured Idea + Market Data + Competitor Data | `SWOTRiskOutput` (`strengths`, `weaknesses`, `opportunities`, `threats`, categorized risks, `risk_severity`, `risk_mitigation_recommendations`) |
+| **MVP Recommendation Agent** | Prioritizes minimum viable features via MoSCoW, build phases, tech stack, and pilot KPIs. | Structured Idea + Market + Competitor + SWOT | `MVPRecommendationOutput` (core value proposition, MoSCoW lists, tech stack, timeline, metrics, criteria) |
+| **Go-To-Market Agent** | Builds an early-stage launch strategy covering ICP, beachhead, pricing, channels, and First 100 playbook. | Structured Idea + Market + Competitor + SWOT + MVP | `GoToMarketStrategyOutput` (16 strongly-typed launch sections with evidence reasoning) |
+| **Conversational Advisor** | Answers interactive founder follow-up questions strictly from cached `PipelineContext` without re-running search/agents. | `session_id` + `message` + conversation history | `ConversationalAdvisorOutput` (`success`, `answer`, `referenced_sections`, `actionable_next_steps`, `follow_up_questions`) |
+| **Report Agent** | Compiles validation dossier sections and overall composite feasibility score. | Upstream agent outputs | `IdeaValidationResponse` dossier (`executive_summary`, `market_analysis`, `competitor_analysis`, `swot_analysis`, `mvp_recommendations`, `gtm_strategy`, scores) |
 
 ---
 
@@ -260,12 +277,16 @@ AI-Startup-Idea-Validator/
 ├── backend/
 │   ├── app/
 │   │   ├── agents/
+│   │   │   ├── orchestrator.py    # ValidationOrchestrator & PipelineContext coordinator
 │   │   │   ├── idea_agent.py      # IdeaAgent: LLM business parameter extraction
 │   │   │   ├── search_agent.py    # SearchAgent: Parallel Tavily query generation
 │   │   │   ├── market_agent.py    # MarketAgent: TAM/SAM/SOM sizing & trend synthesis
 │   │   │   ├── competitor_agent.py# CompetitorAgent: Real competitor discovery & moats
-│   │   │   ├── swot_agent.py      # SWOTAgent: 4-quadrant strategic assessment
-│   │   │   ├── report_agent.py    # ReportAgent: 16-section consulting dossier synthesis
+│   │   │   ├── swot_agent.py      # SWOTAgent: Evidence-grounded SWOT & risk assessment
+│   │   │   ├── mvp_agent.py       # MVPRecommendationAgent: Lean MoSCoW MVP roadmap
+│   │   │   ├── gtm_agent.py       # GoToMarketStrategyAgent: 16-section launch playbook
+│   │   │   ├── advisor_agent.py   # AdvisorAgent: Context-grounded Q&A advisor
+│   │   │   ├── report_agent.py    # ReportAgent: Consulting dossier & score synthesis
 │   │   │   └── __init__.py
 │   │   │
 │   │   ├── api/
@@ -273,6 +294,7 @@ AI-Startup-Idea-Validator/
 │   │   │       ├── health.py      # GET /api/v1/health/ reachability probe
 │   │   │       ├── idea.py        # POST /api/v1/idea/validate & GET /api/v1/idea/{id}
 │   │   │       ├── search.py      # POST /api/v1/search/market manual search
+│   │   │       ├── advisor.py     # POST /api/v1/advisor/chat & session state routes
 │   │   │       └── __init__.py
 │   │   │
 │   │   ├── core/
@@ -281,26 +303,34 @@ AI-Startup-Idea-Validator/
 │   │   │   └── __init__.py
 │   │   │
 │   │   ├── schemas/
-│   │   │   ├── idea_schema.py     # Pydantic request & validation response models
+│   │   │   ├── idea_schema.py     # Pydantic request, validation, MVP, GTM & Advisor models
 │   │   │   ├── response_schema.py # Generic ApiResponse[T] envelope
 │   │   │   └── __init__.py
 │   │   │
 │   │   ├── services/
 │   │   │   ├── llm_service.py     # Multi-provider LLM client with auto-cascade & JSON repair
 │   │   │   ├── tavily_service.py  # Live Tavily Search API client
+│   │   │   ├── advisor_service.py # Session-scoped PipelineContext cache & history manager
 │   │   │   └── __init__.py
 │   │   │
 │   │   ├── utils/
-│   │   │   ├── helpers.py         # ID generation and payload sanitizers
+│   │   │   ├── helpers.py         # Shared ID, deduplication & context summarizers
 │   │   │   └── __init__.py
 │   │   │
 │   │   ├── main.py                # FastAPI ASGI application factory & lifespan
-│   │   └── prompt.py              # Master system prompts & anti-hallucination rules
+│   │   └── prompt.py              # Master system prompts & grounding directives
 │   │
 │   ├── tests/
 │   │   ├── test_health.py         # Health, route registration & validation controller tests
+│   │   ├── test_idea_agent.py     # IdeaAgent unit tests
 │   │   ├── test_market_agent.py   # MarketAgent unit tests & schema enforcement
-│   │   └── test_competitor_agent.py # CompetitorAgent unit tests & LLM context checks
+│   │   ├── test_competitor_agent.py # CompetitorAgent unit tests & LLM context checks
+│   │   ├── test_orchestrator.py   # Sequential 7-stage orchestration & fault isolation tests
+│   │   ├── test_swot_agent.py     # SWOTAgent & ReportAgent integration tests
+│   │   ├── test_mvp_agent.py      # MVPRecommendationAgent unit & failure tests
+│   │   ├── test_gtm_agent.py      # GoToMarketStrategyAgent unit & fallback tests
+│   │   ├── test_advisor.py        # AdvisorAgent, AdvisorService & /advisor/chat tests
+│   │   └── manual/test_llm_manual.py # Standalone manual LLM smoke script
 │   │
 │   ├── requirements.txt           # Production Python dependencies
 │   ├── pytest.ini                 # Pytest runner configuration
@@ -556,10 +586,12 @@ Developed as part of the **Infosys Springboard Virtual Internship 7.0**. Work al
 └── Production Deployment (Vercel + Render)
          │
          ▼
-[ Milestone 3: Advanced Agent Orchestration ] 🚧
-├── Dynamic Agent Orchestrator (LangGraph / StateGraph)
-├── Human-in-the-loop review checkpoints
-└── Configurable venture risk-scoring models
+[ Milestone 3: Orchestrated Intelligence & Advisory ] ✅
+├── ValidationOrchestrator & PipelineContext
+├── LLM-backed SWOT & Risk Analysis Agent
+├── Lean MVP Feature Recommendation Agent
+├── 16-Section Go-To-Market Strategy Agent
+└── Conversational Advisor (AdvisorService + AdvisorAgent + UI Chat)
          │
          ▼
 [ Milestone 4: Reporting & Presentation ] 📅

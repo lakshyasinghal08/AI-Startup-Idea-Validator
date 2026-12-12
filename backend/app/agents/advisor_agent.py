@@ -8,21 +8,14 @@ Purpose:
 """
 
 import json
-import os
-import sys
 import time
 from typing import Any
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.core.logging import logger
 from app.prompt import CONVERSATIONAL_ADVISOR_PROMPT
 from app.schemas.idea_schema import ConversationalAdvisorOutput
 from app.services.llm_service import LLMService, llm_service
+from app.utils.helpers import clean_unique_strings
 
 
 class AdvisorAgent:
@@ -33,27 +26,6 @@ class AdvisorAgent:
 
     def __init__(self, service: LLMService | None = None):
         self.llm_service = service or llm_service
-
-    @staticmethod
-    def _clean_unique_list(raw_items: Any, max_items: int = 6) -> list[str]:
-        """Normalize scalar/list outputs into deduplicated non-empty strings."""
-        if isinstance(raw_items, str) and raw_items.strip():
-            candidates = [raw_items.strip()]
-        elif isinstance(raw_items, list):
-            candidates = [str(item).strip() for item in raw_items if str(item).strip()]
-        else:
-            candidates = []
-
-        seen: set[str] = set()
-        cleaned: list[str] = []
-        for item in candidates:
-            norm = item.lower()
-            if norm not in seen:
-                seen.add(norm)
-                cleaned.append(item)
-            if len(cleaned) >= max_items:
-                break
-        return cleaned
 
     def execute(
         self,
@@ -108,15 +80,15 @@ FOUNDER QUESTION:
         if not answer:
             raise ValueError("Advisor response is missing the answer field.")
 
-        follow_ups = self._clean_unique_list(
+        follow_ups = clean_unique_strings(
             result.get("follow_up_questions") or result.get("follow_up_prompts"),
             max_items=4,
         )
         output = ConversationalAdvisorOutput(
             success=True,
             answer=answer,
-            referenced_sections=self._clean_unique_list(result.get("referenced_sections"), max_items=6),
-            actionable_next_steps=self._clean_unique_list(result.get("actionable_next_steps"), max_items=5),
+            referenced_sections=clean_unique_strings(result.get("referenced_sections"), max_items=6),
+            actionable_next_steps=clean_unique_strings(result.get("actionable_next_steps"), max_items=5),
             follow_up_questions=follow_ups,
             follow_up_prompts=follow_ups,
         )

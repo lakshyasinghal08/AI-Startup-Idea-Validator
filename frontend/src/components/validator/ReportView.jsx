@@ -28,6 +28,8 @@ import AdvisorPanel from '@/components/validator/AdvisorPanel';
 import CompetitorCard from '@/components/validator/CompetitorCard';
 import CompetitorComparisonTable from '@/components/validator/CompetitorComparisonTable';
 import GoToMarketSection from '@/components/validator/GoToMarketSection';
+import MVPSection from '@/components/validator/MVPSection';
+import PipelineProgressBanner from '@/components/validator/PipelineProgressBanner';
 import QuickSummaryGrid from '@/components/validator/QuickSummaryGrid';
 import ReportNavigation from '@/components/validator/ReportNavigation';
 import {
@@ -176,6 +178,9 @@ export const ReportView = ({ report, onReset }) => {
           </div>
         </div>
       </div>
+
+      {/* Completed 8-Stage Pipeline Visualization */}
+      <PipelineProgressBanner report={report} />
 
       {/* Executive Quick Summary Dashboard */}
       <QuickSummaryGrid report={report} />
@@ -529,7 +534,12 @@ export const ReportView = ({ report, onReset }) => {
             </Card>
           </div>
 
-          {/* 7. GO-TO-MARKET STRATEGY */}
+          {/* 7. MVP FEATURE ROADMAP */}
+          <div id="report-mvp" className="scroll-mt-24">
+            <MVPSection mvp={report.mvp_recommendations} />
+          </div>
+
+          {/* 8. GO-TO-MARKET STRATEGY */}
           <div id="report-gtm" className="scroll-mt-24">
             <GoToMarketSection gtm={report.gtm_strategy} />
           </div>

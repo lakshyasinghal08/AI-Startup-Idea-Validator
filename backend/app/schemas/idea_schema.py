@@ -118,6 +118,59 @@ class ValidationScores(BaseModel):
     uniqueness: float = Field(default=0.0, ge=0.0, le=100.0, description="Differentiation against existing solutions")
 
 
+class MVPFeatureItem(BaseModel):
+    """Single prioritized MVP feature recommendation with upstream reasoning."""
+    name: str
+    description: str
+    reasoning: str
+    priority: str = Field(
+        default="Must Have",
+        description="Must Have | Should Have | Could Have | Won't Have",
+    )
+    implementation_effort: str = Field(default="Medium", description="Low | Medium | High")
+
+
+class MVPTechStackItem(BaseModel):
+    """Single recommended technology stack choice with engineering reasoning."""
+    layer: str = Field(description="Frontend | Backend | AI / ML | Database | Infrastructure")
+    technology: str
+    reasoning: str
+
+
+class MVPDevelopmentPhase(BaseModel):
+    """Ordered build phase inside the recommended MVP development priority."""
+    phase: str
+    focus: str
+    reasoning: str
+
+
+class MVPValidationMetric(BaseModel):
+    """Quantifiable KPI used to validate early MVP traction."""
+    metric: str
+    target: str
+    reasoning: str
+
+
+class MVPSuccessCriterion(BaseModel):
+    """Clear go/no-go benchmark determining MVP validation success."""
+    criterion: str
+    reasoning: str
+
+
+class MVPRecommendationOutput(BaseModel):
+    """Strongly-typed contract for MVP Feature Recommendation Agent."""
+    core_value_proposition: str
+    must_have_features: list[MVPFeatureItem] = Field(default_factory=list)
+    should_have_features: list[MVPFeatureItem] = Field(default_factory=list)
+    could_have_features: list[MVPFeatureItem] = Field(default_factory=list)
+    wont_have_features: list[MVPFeatureItem] = Field(default_factory=list)
+    recommended_development_priority: list[MVPDevelopmentPhase] = Field(default_factory=list)
+    suggested_tech_stack: list[MVPTechStackItem] = Field(default_factory=list)
+    estimated_mvp_timeline: str = Field(default="6-8 weeks")
+    validation_metrics: list[MVPValidationMetric] = Field(default_factory=list)
+    success_criteria: list[MVPSuccessCriterion] = Field(default_factory=list)
+
+
 class GTMStrategyHighlight(BaseModel):
     """Single strategic GTM statement paired with evidence-backed reasoning."""
     statement: str
@@ -280,6 +333,10 @@ class IdeaValidationResponse(BaseModel):
         default_factory=dict,
         description="Legacy TAM, SAM, SOM mapping",
     )
+    mvp_recommendations: MVPRecommendationOutput | None = Field(
+        default=None,
+        description="Optional Milestone 3 lean MVP feature roadmap",
+    )
     gtm_strategy: GoToMarketStrategyOutput | None = Field(
         default=None,
         description="Optional Milestone 3 Go-To-Market launch strategy",
@@ -388,59 +445,6 @@ class SWOTRiskOutput(BaseModel):
     risk_severity: dict[str, str] | str = Field(default="Moderate")
     risk_mitigation_recommendations: list[str] = Field(default_factory=list)
     overall_strategic_summary: str = Field(default="")
-
-
-class MVPFeatureItem(BaseModel):
-    """Single prioritized MVP feature recommendation with upstream reasoning."""
-    name: str
-    description: str
-    reasoning: str
-    priority: str = Field(
-        default="Must Have",
-        description="Must Have | Should Have | Could Have | Won't Have",
-    )
-    implementation_effort: str = Field(default="Medium", description="Low | Medium | High")
-
-
-class MVPTechStackItem(BaseModel):
-    """Single recommended technology stack choice with engineering reasoning."""
-    layer: str = Field(description="Frontend | Backend | AI / ML | Database | Infrastructure")
-    technology: str
-    reasoning: str
-
-
-class MVPDevelopmentPhase(BaseModel):
-    """Ordered build phase inside the recommended MVP development priority."""
-    phase: str
-    focus: str
-    reasoning: str
-
-
-class MVPValidationMetric(BaseModel):
-    """Quantifiable KPI used to validate early MVP traction."""
-    metric: str
-    target: str
-    reasoning: str
-
-
-class MVPSuccessCriterion(BaseModel):
-    """Clear go/no-go benchmark determining MVP validation success."""
-    criterion: str
-    reasoning: str
-
-
-class MVPRecommendationOutput(BaseModel):
-    """Strongly-typed contract for MVP Feature Recommendation Agent."""
-    core_value_proposition: str
-    must_have_features: list[MVPFeatureItem] = Field(default_factory=list)
-    should_have_features: list[MVPFeatureItem] = Field(default_factory=list)
-    could_have_features: list[MVPFeatureItem] = Field(default_factory=list)
-    wont_have_features: list[MVPFeatureItem] = Field(default_factory=list)
-    recommended_development_priority: list[MVPDevelopmentPhase] = Field(default_factory=list)
-    suggested_tech_stack: list[MVPTechStackItem] = Field(default_factory=list)
-    estimated_mvp_timeline: str = Field(default="6-8 weeks")
-    validation_metrics: list[MVPValidationMetric] = Field(default_factory=list)
-    success_criteria: list[MVPSuccessCriterion] = Field(default_factory=list)
 
 
 class AdvisorChatRequest(BaseModel):

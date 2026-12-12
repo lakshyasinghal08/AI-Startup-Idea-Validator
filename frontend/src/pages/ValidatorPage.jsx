@@ -70,9 +70,9 @@ export const ValidatorPage = () => {
             Startup Idea Validator
           </h1>
           <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-            Submit your venture concept to trigger our sequential multi-agent pipeline. It analyzes market
-            opportunity via live Tavily search, profiles real competitors, evaluates SWOT, and generates an
-            exportable executive dashboard.
+            Submit your venture concept to trigger our 8-stage multi-agent pipeline: Idea, Tavily Search,
+            Market Sizing, Competitor Benchmarking, SWOT &amp; Risk Analysis, MVP Feature Roadmap,
+            Go-To-Market Strategy, and interactive Conversational Advisor Q&amp;A.
           </p>
         </div>
       )}
