@@ -298,6 +298,7 @@ def test_mvp_agent_llm_failure_propagates_and_orchestrator_falls_back_gracefully
         competitor_agent_instance=mock_comp,
         swot_agent_instance=mock_swot,
         mvp_agent_instance=MVPRecommendationAgent(service=mock_mvp_llm),
+        gtm_agent_instance=MagicMock(),
     )
 
     result = orch.run("AI interview preparation platform")

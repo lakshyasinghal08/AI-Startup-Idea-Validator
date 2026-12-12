@@ -118,6 +118,114 @@ class ValidationScores(BaseModel):
     uniqueness: float = Field(default=0.0, ge=0.0, le=100.0, description="Differentiation against existing solutions")
 
 
+class GTMStrategyHighlight(BaseModel):
+    """Single strategic GTM statement paired with evidence-backed reasoning."""
+    statement: str
+    reasoning: str
+
+
+class GTMCustomerProfile(BaseModel):
+    """Detailed Ideal Customer Profile (ICP) for initial beachhead outreach."""
+    persona_name: str
+    demographics_and_role: str
+    core_pain_points: list[str] = Field(default_factory=list)
+    buying_triggers: list[str] = Field(default_factory=list)
+    reasoning: str
+
+
+class GTMCustomerSegment(BaseModel):
+    """Prioritized target customer segment."""
+    segment: str
+    priority: str = Field(default="Primary", description="Primary | Secondary | Expansion")
+    reasoning: str
+
+
+class GTMPricingStrategy(BaseModel):
+    """Early-stage pricing recommendation benchmarked against competitors."""
+    model: str
+    recommended_tiers: list[str] = Field(default_factory=list)
+    reasoning: str
+
+
+class GTMAcquisitionChannel(BaseModel):
+    """Targeted customer acquisition channel with execution tactic and CAC profile."""
+    channel: str
+    tactic: str
+    expected_cac_profile: str = Field(default="Low")
+    reasoning: str
+
+
+class GTMStrategyPillar(BaseModel):
+    """Core marketing or sales execution pillar."""
+    pillar: str
+    description: str
+    reasoning: str
+
+
+class GTMLaunchPhase(BaseModel):
+    """Sequenced launch phase with goals and concrete actions."""
+    phase: str
+    objectives: list[str] = Field(default_factory=list)
+    actions: list[str] = Field(default_factory=list)
+    reasoning: str
+
+
+class GTMFirst100Step(BaseModel):
+    """Concrete step in the First 100 Customers playbook."""
+    step: str
+    target_channel: str
+    execution_tactic: str
+    reasoning: str
+
+
+class GTMGrowthMilestone(BaseModel):
+    """Post-launch growth horizon milestone."""
+    timeframe: str
+    milestone: str
+    reasoning: str
+
+
+class GTMKPIItem(BaseModel):
+    """Measurable business KPI tracked during launch and growth."""
+    kpi: str
+    target: str
+    reasoning: str
+
+
+class GTMLaunchRisk(BaseModel):
+    """GTM-specific launch risk with mitigation plan and rationale."""
+    risk: str
+    mitigation: str
+    reasoning: str
+
+
+class GTMSuccessMetric(BaseModel):
+    """Empirical go/no-go metric defining launch success."""
+    metric: str
+    threshold: str
+    reasoning: str
+
+
+class GoToMarketStrategyOutput(BaseModel):
+    """Strongly-typed contract for Go-To-Market Strategy Agent (16 launch components)."""
+    executive_gtm_summary: GTMStrategyHighlight
+    ideal_customer_profile: GTMCustomerProfile
+    beachhead_market: GTMStrategyHighlight
+    customer_segments: list[GTMCustomerSegment] = Field(default_factory=list)
+    positioning_statement: GTMStrategyHighlight
+    unique_selling_proposition: GTMStrategyHighlight
+    pricing_strategy: GTMPricingStrategy
+    customer_acquisition_channels: list[GTMAcquisitionChannel] = Field(default_factory=list)
+    marketing_strategy: list[GTMStrategyPillar] = Field(default_factory=list)
+    sales_strategy: list[GTMStrategyPillar] = Field(default_factory=list)
+    launch_plan: list[GTMLaunchPhase] = Field(default_factory=list)
+    first_100_customers_strategy: list[GTMFirst100Step] = Field(default_factory=list)
+    growth_roadmap: list[GTMGrowthMilestone] = Field(default_factory=list)
+    key_business_kpis: list[GTMKPIItem] = Field(default_factory=list)
+    risks_during_launch: list[GTMLaunchRisk] = Field(default_factory=list)
+    success_metrics: list[GTMSuccessMetric] = Field(default_factory=list)
+
+
 class IdeaValidationResponse(BaseModel):
     """
     Schema for completed idea validation consulting dossier returned to frontend.
@@ -171,6 +279,10 @@ class IdeaValidationResponse(BaseModel):
     market_sizing: dict[str, str] = Field(
         default_factory=dict,
         description="Legacy TAM, SAM, SOM mapping",
+    )
+    gtm_strategy: GoToMarketStrategyOutput | None = Field(
+        default=None,
+        description="Optional Milestone 3 Go-To-Market launch strategy",
     )
 
 
@@ -329,16 +441,6 @@ class MVPRecommendationOutput(BaseModel):
     estimated_mvp_timeline: str = Field(default="6-8 weeks")
     validation_metrics: list[MVPValidationMetric] = Field(default_factory=list)
     success_criteria: list[MVPSuccessCriterion] = Field(default_factory=list)
-
-
-class GoToMarketStrategyOutput(BaseModel):
-    """Contract for Milestone 3 Go-To-Market Strategy Agent."""
-    beachhead_segment: str
-    positioning_statement: str
-    acquisition_channels: list[dict[str, str]] = Field(default_factory=list)
-    pricing_strategy: str
-    launch_phases: list[dict[str, Any]] = Field(default_factory=list)
-    key_kpis: list[str] = Field(default_factory=list)
 
 
 class ConversationalAdvisorOutput(BaseModel):

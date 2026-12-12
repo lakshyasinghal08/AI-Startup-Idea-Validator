@@ -9,6 +9,150 @@ const formatList = (items, prefix = '-') => {
   return items.map((item) => `${prefix} ${typeof item === 'string' ? item : JSON.stringify(item)}`).join('\n');
 };
 
+const formatGtmSection = (gtm) => {
+  if (!gtm) return '';
+
+  const lines = ['## Go-To-Market Strategy', ''];
+
+  if (gtm.executive_gtm_summary?.statement) {
+    lines.push('### Executive GTM Summary');
+    lines.push(gtm.executive_gtm_summary.statement);
+    if (gtm.executive_gtm_summary.reasoning) {
+      lines.push(`- **Reasoning:** ${gtm.executive_gtm_summary.reasoning}`);
+    }
+    lines.push('');
+  }
+
+  const icp = gtm.ideal_customer_profile;
+  if (icp) {
+    lines.push('### Ideal Customer Profile (ICP)');
+    lines.push(`- **Persona:** ${icp.persona_name || 'N/A'}`);
+    lines.push(`- **Demographics & Role:** ${icp.demographics_and_role || 'N/A'}`);
+    if (Array.isArray(icp.core_pain_points) && icp.core_pain_points.length > 0) {
+      lines.push(`- **Pain Points:** ${icp.core_pain_points.join('; ')}`);
+    }
+    if (Array.isArray(icp.buying_triggers) && icp.buying_triggers.length > 0) {
+      lines.push(`- **Buying Triggers:** ${icp.buying_triggers.join('; ')}`);
+    }
+    if (icp.reasoning) lines.push(`- **Reasoning:** ${icp.reasoning}`);
+    lines.push('');
+  }
+
+  if (gtm.beachhead_market?.statement) {
+    lines.push(`### Beachhead Market`);
+    lines.push(`${gtm.beachhead_market.statement} (${gtm.beachhead_market.reasoning || ''})`);
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.customer_segments) && gtm.customer_segments.length > 0) {
+    lines.push('### Customer Segments');
+    gtm.customer_segments.forEach((seg) => {
+      lines.push(`- **${seg.segment}** (${seg.priority || 'Primary'}): ${seg.reasoning || ''}`);
+    });
+    lines.push('');
+  }
+
+  if (gtm.positioning_statement?.statement) {
+    lines.push('### Positioning Statement');
+    lines.push(gtm.positioning_statement.statement);
+    if (gtm.positioning_statement.reasoning) lines.push(`- **Reasoning:** ${gtm.positioning_statement.reasoning}`);
+    lines.push('');
+  }
+
+  if (gtm.unique_selling_proposition?.statement) {
+    lines.push('### Unique Selling Proposition (USP)');
+    lines.push(gtm.unique_selling_proposition.statement);
+    if (gtm.unique_selling_proposition.reasoning) lines.push(`- **Reasoning:** ${gtm.unique_selling_proposition.reasoning}`);
+    lines.push('');
+  }
+
+  if (gtm.pricing_strategy) {
+    lines.push('### Pricing Strategy');
+    lines.push(`- **Model:** ${gtm.pricing_strategy.model || 'N/A'}`);
+    if (Array.isArray(gtm.pricing_strategy.recommended_tiers) && gtm.pricing_strategy.recommended_tiers.length > 0) {
+      lines.push(`- **Tiers:** ${gtm.pricing_strategy.recommended_tiers.join(' | ')}`);
+    }
+    if (gtm.pricing_strategy.reasoning) lines.push(`- **Reasoning:** ${gtm.pricing_strategy.reasoning}`);
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.customer_acquisition_channels) && gtm.customer_acquisition_channels.length > 0) {
+    lines.push('### Customer Acquisition Channels');
+    gtm.customer_acquisition_channels.forEach((ch) => {
+      lines.push(`- **${ch.channel}** (${ch.expected_cac_profile || 'Low CAC'}): ${ch.tactic} — *${ch.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.marketing_strategy) && gtm.marketing_strategy.length > 0) {
+    lines.push('### Marketing Strategy');
+    gtm.marketing_strategy.forEach((m) => {
+      lines.push(`- **${m.pillar}:** ${m.description} — *${m.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.sales_strategy) && gtm.sales_strategy.length > 0) {
+    lines.push('### Sales Strategy');
+    gtm.sales_strategy.forEach((s) => {
+      lines.push(`- **${s.pillar}:** ${s.description} — *${s.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.launch_plan) && gtm.launch_plan.length > 0) {
+    lines.push('### Launch Roadmap');
+    gtm.launch_plan.forEach((p) => {
+      const objs = Array.isArray(p.objectives) ? p.objectives.join('; ') : '';
+      const acts = Array.isArray(p.actions) ? p.actions.join('; ') : '';
+      lines.push(`- **${p.phase}** | Objectives: ${objs} | Actions: ${acts} — *${p.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.first_100_customers_strategy) && gtm.first_100_customers_strategy.length > 0) {
+    lines.push('### First 100 Customers Strategy');
+    gtm.first_100_customers_strategy.forEach((step) => {
+      lines.push(`- **${step.step}** (${step.target_channel}): ${step.execution_tactic} — *${step.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.growth_roadmap) && gtm.growth_roadmap.length > 0) {
+    lines.push('### Growth Roadmap');
+    gtm.growth_roadmap.forEach((g) => {
+      lines.push(`- **${g.timeframe}:** ${g.milestone} — *${g.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.key_business_kpis) && gtm.key_business_kpis.length > 0) {
+    lines.push('### Key Business KPIs');
+    gtm.key_business_kpis.forEach((k) => {
+      lines.push(`- **${k.kpi}:** ${k.target} — *${k.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.risks_during_launch) && gtm.risks_during_launch.length > 0) {
+    lines.push('### Launch Risks & Mitigations');
+    gtm.risks_during_launch.forEach((r) => {
+      lines.push(`- **${r.risk}** | Mitigation: ${r.mitigation} — *${r.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  if (Array.isArray(gtm.success_metrics) && gtm.success_metrics.length > 0) {
+    lines.push('### Launch Success Metrics');
+    gtm.success_metrics.forEach((m) => {
+      lines.push(`- **${m.metric}:** ${m.threshold} — *${m.reasoning || ''}*`);
+    });
+    lines.push('');
+  }
+
+  return lines.join('\n');
+};
+
 export const generateMarkdownReport = (report) => {
   if (!report) return '';
 
@@ -24,6 +168,7 @@ export const generateMarkdownReport = (report) => {
   const recs = report.recommendations || [];
   const risks = report.risks || report.potential_risks || [];
   const opps = report.opportunities || report.business_opportunities || [];
+  const gtmSection = formatGtmSection(report.gtm_strategy);
 
   const compSection =
     comps.length > 0
@@ -109,6 +254,7 @@ export const generateMarkdownReport = (report) => {
     '## Strategic Recommendations',
     formatList(recs, '1.'),
     '',
+    ...(gtmSection ? [gtmSection] : []),
     '## Strategic Verdict & Final Conclusion',
     report.final_conclusion || '',
     '',
