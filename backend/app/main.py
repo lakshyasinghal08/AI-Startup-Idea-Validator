@@ -10,15 +10,7 @@ Milestone Notes:
     - Future Milestones: Attach database lifespan managers and background task brokers.
 """
 
-import os
-import sys
 from contextlib import asynccontextmanager
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, ".."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.api.routes import advisor_router, health_router, idea_router, search_router
 from app.core.config import settings
@@ -53,8 +45,9 @@ def create_application() -> FastAPI:
         title=settings.APP_NAME,
         description=(
             "Enterprise Multi-Agent AI system for validating startup ideas, "
-            "sizing target markets, discovering competitors, and synthesizing SWOT dossiers. "
-            "Infosys Springboard Virtual Internship 7.0 - Milestone 1."
+            "sizing target markets, benchmarking competitors, synthesizing SWOT dossiers, "
+            "scoping MVPs, designing Go-To-Market strategies, and conversational advisory. "
+            "Infosys Springboard Virtual Internship 7.0 - Milestone 3."
         ),
         version="1.0.0",
         docs_url="/docs",

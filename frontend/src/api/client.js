@@ -14,7 +14,7 @@ export const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 120000, // 120s timeout for multi-agent LLM reasoning and real-time web searches
+  timeout: 180000, // 180s timeout for 7-stage multi-agent LLM reasoning and real-time web searches
 });
 
 // Request Interceptor: Attach authentication tokens or headers in future milestones

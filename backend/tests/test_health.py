@@ -10,16 +10,9 @@ Purpose:
 Infosys Springboard Virtual Internship 7.0 - Milestone 1
 """
 
-import os
 import sys
 import unittest
 from unittest.mock import patch
-
-# Ensure backend root directory is in sys.path
-CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-BACKEND_DIR = os.path.dirname(CURRENT_DIR)
-if BACKEND_DIR not in sys.path:
-    sys.path.insert(0, BACKEND_DIR)
 
 from app.api.routes.health import check_health
 from app.api.routes.idea import get_idea_validation, validate_idea

@@ -17,7 +17,7 @@ The guide below details the exact configuration required for each platform, the 
 | **Build Command** | `npm install && npm run build` |
 | **Output Directory** | `dist` |
 | **Framework Preset** | React (Vite) – Vercel auto‑detects |
-| **Environment Variable** | `VITE_API_BASE_URL` – URL of the Render backend (example: `https://ai-startup-validator.onrender.com/api/v1`) |
+| **Environment Variable** | `VITE_API_BASE_URL` – URL of the Render backend (`https://ai-startup-idea-validator-rlfz.onrender.com/api/v1`) |
 
 #### Steps
 1. In Vercel, create a new project and link it to the GitHub repository.
@@ -37,11 +37,13 @@ The guide below details the exact configuration required for each platform, the 
 | **Environment Variables** | See **Required Environment Variables** section |
 
 #### Required Environment Variables (Render)
-- `GEMINI_API_KEY` – Google Gemini API key
-- `OPENAI_API_KEY` – OpenAI API key (fallback)
-- `GROQ_API_KEY` – Groq API key
-- `TAVILY_API_KEY` – Tavily web‑search API key
-- `FRONTEND_URL` – Full Vercel URL (e.g., `https://ai-startup-validator.vercel.app`)
+- `DEFAULT_LLM_PROVIDER` – Active primary provider (`groq`)
+- `GROQ_MODEL` – Primary Groq model (`openai/gpt-oss-120b`)
+- `GROQ_API_KEY` – Groq API key (**Required** for default provider)
+- `TAVILY_API_KEY` – Tavily web-search API key (**Required**)
+- `GEMINI_API_KEY` – Google Gemini API key (optional fallback)
+- `OPENAI_API_KEY` – OpenAI API key (optional fallback)
+- `FRONTEND_URL` – Full Vercel URL (`https://ai-startup-idea-validator-zeta.vercel.app`)
 - `ENVIRONMENT=production`
 
 > **Note:** Render automatically injects `$PORT`. Do **not** set `PORT` manually.

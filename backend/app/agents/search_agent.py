@@ -8,16 +8,7 @@ Purpose:
 """
 
 import concurrent.futures
-import os
-import sys
 from typing import Any
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.core.logging import logger
 from app.services.tavily_service import (

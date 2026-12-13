@@ -8,16 +8,7 @@ Purpose:
 """
 
 import json
-import os
-import sys
 from typing import Any
-
-# Ensure backend root directory is in sys.path
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
 
 from app.core.logging import logger
 from app.prompt import COMPETITOR_ANALYSIS_PROMPT
@@ -94,13 +85,13 @@ class CompetitorAgent:
                 evidence.append({
                     "title": str(title),
                     "url": str(url),
-                    "content": str(content)[:1000],
+                    "content": str(content)[:600],
                     "score": snippet.get("score", 0.0),
                 })
 
-        # Keep top 8 most relevant evidence items to preserve token budget while maximizing coverage
+        # Keep top 6 most relevant evidence items to stay under Groq's 8,000 TPM ceiling
         if evidence:
-            evidence = sorted(evidence, key=lambda x: x.get("score", 0.0), reverse=True)[:8]
+            evidence = sorted(evidence, key=lambda x: x.get("score", 0.0), reverse=True)[:6]
 
         if not evidence:
             logger.warning(
@@ -120,16 +111,16 @@ class CompetitorAgent:
             }
             market_context_block = (
                 "\nMARKET ANALYSIS CONTEXT:\n"
-                f"{json.dumps(market_summary, indent=2, ensure_ascii=False)}\n"
+                f"{json.dumps(market_summary, separators=(',', ':'), ensure_ascii=False)}\n"
             )
 
         user_prompt = f"""Analyze the competitive landscape for this startup using the provided search evidence.
 
 STARTUP INFORMATION:
-{json.dumps(extracted_idea, indent=2, ensure_ascii=False)}
+{json.dumps(extracted_idea, separators=(",", ":"), ensure_ascii=False)}
 {market_context_block}
 TAVILY SEARCH EVIDENCE:
-{json.dumps(evidence, indent=2, ensure_ascii=False)}
+{json.dumps(evidence, separators=(",", ":"), ensure_ascii=False)}
 
 INSTRUCTIONS:
 1. Examine all search evidence to identify REAL existing companies and products.

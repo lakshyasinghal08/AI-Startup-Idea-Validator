@@ -58,13 +58,13 @@ class SWOTAgent:
         user_prompt = f"""Perform an evidence-grounded SWOT and Risk Analysis for this venture.
 
 STARTUP INFORMATION:
-{json.dumps(idea_context, indent=2, ensure_ascii=False)}
+{json.dumps(idea_context, separators=(",", ":"), ensure_ascii=False)}
 
 MARKET ANALYSIS SUMMARY:
-{json.dumps(market_context, indent=2, ensure_ascii=False)}
+{json.dumps(market_context, separators=(",", ":"), ensure_ascii=False)}
 
 COMPETITOR ANALYSIS SUMMARY:
-{json.dumps(competitor_context, indent=2, ensure_ascii=False)}
+{json.dumps(competitor_context, separators=(",", ":"), ensure_ascii=False)}
 
 REQUIREMENTS:
 - Justify every strength and weakness against the startup idea, market findings, and competitors.
