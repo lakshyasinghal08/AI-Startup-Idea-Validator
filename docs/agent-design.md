@@ -116,3 +116,10 @@ These agents operate downstream of the Milestone 1 idea extraction and Tavily se
 
 ### 5.4 Report Agent (`report_agent.py`)
 * **Responsibility**: Aggregating multi-agent findings into a 16-section management consulting brief.
+
+### 5.5 Go-To-Market Strategy Agent (`go_to_market_agent.py`)
+* **Responsibility**: Produces a startup-specific positioning, qualitative pricing, channel, acquisition, and first-customer strategy from upstream agent findings.
+* **Interface**: `GoToMarketAgent.execute(extracted_idea, market_data=None, competitor_data=None, swot_data=None, mvp_data=None)`. The optional findings allow the orchestration layer to integrate the agent without changing its existing pipeline.
+* **Output**: A `GoToMarketStrategyOutput`-validated dictionary containing positioning, UVP, pricing tiers, prioritized channels, acquisition and retention recommendations, a phased first-customer plan, roadmap, risks/assumptions, and supporting evidence.
+* **Evidence handling**: Only market findings marked `evidence_backed` may be reported as evidence-backed, and their URL/quote pair is checked against the supplied MarketAgent output. Competitor output citations remain upstream-agent findings, not independently verified research. Missing analyses are disclosed rather than replaced with invented data.
+* **Testing**: The agent accepts an injected `LLMService`-compatible object, allowing tests to mock structured JSON generation without external API calls.
