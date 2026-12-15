@@ -38,16 +38,47 @@ class MVPRecommendationAgent:
     grounded in Idea, Market, Competitor, and SWOT intelligence.
     """
 
+    MAX_MUST_HAVE_FEATURES = 5
+
+    _EFFORT_ALIASES: dict[str, str] = {
+        "low": "Low",
+        "easy": "Low",
+        "quick": "Low",
+        "small": "Low",
+        "medium": "Medium",
+        "moderate": "Medium",
+        "normal": "Medium",
+        "high": "High",
+        "hard": "High",
+        "complex": "High",
+        "large": "High",
+    }
+
+    _EFFORT_RANK: dict[str, int] = {
+        "Low": 1,
+        "Medium": 2,
+        "High": 3,
+    }
+
     def __init__(self, service: LLMService | None = None):
         self.llm_service = service or llm_service
 
-    @staticmethod
+    @classmethod
+    def _normalize_effort(cls, raw_effort: Any) -> str:
+        """Normalize raw LLM effort labels into canonical Low / Medium / High tiers."""
+        cleaned = str(raw_effort or "").strip()
+        if not cleaned:
+            return "Medium"
+        return cls._EFFORT_ALIASES.get(cleaned.lower(), "Medium")
+
+    @classmethod
     def _normalize_feature_bucket(
+        cls,
         raw_items: Any,
         default_priority: str,
         seen_names: set[str],
     ) -> list[MVPFeatureItem]:
-        """Parse and deduplicate a MoSCoW feature bucket into strongly-typed items."""
+        """Parse, deduplicate, and priority-sort a MoSCoW feature bucket."""
         if not isinstance(raw_items, list):
             return []
 
@@ -66,7 +97,7 @@ class MVPRecommendationAgent:
                         reasoning=entry.reasoning.strip()
                         or f"Addresses core validation objectives for {default_priority} scope.",
                         priority=default_priority,
-                        implementation_effort=entry.implementation_effort.strip() or "Medium",
+                        implementation_effort=cls._normalize_effort(entry.implementation_effort),
                     )
                 )
             elif isinstance(entry, dict):
@@ -84,7 +115,9 @@ class MVPRecommendationAgent:
                     or entry.get("user_value")
                     or f"Targeted for {default_priority} validation scope."
                 ).strip()
-                effort = str(entry.get("implementation_effort") or entry.get("effort") or "Medium").strip()
+                effort = cls._normalize_effort(
+                    entry.get("implementation_effort") or entry.get("effort")
+                )
                 items.append(
                     MVPFeatureItem(
                         name=name,
@@ -110,6 +143,7 @@ class MVPRecommendationAgent:
                     )
                 )
 
+        items.sort(key=lambda item: cls._EFFORT_RANK.get(item.implementation_effort, 2))
         return items
 
     @staticmethod
@@ -364,6 +398,30 @@ REQUIREMENTS:
             "Won't Have",
             seen_features,
         )
+
+        if not must_have:
+            raise ValueError("MVP recommendation response must include at least one Must Have feature.")
+
+        if len(must_have) > self.MAX_MUST_HAVE_FEATURES:
+            overflow = must_have[self.MAX_MUST_HAVE_FEATURES :]
+            must_have = must_have[: self.MAX_MUST_HAVE_FEATURES]
+            demoted = [
+                MVPFeatureItem(
+                    name=item.name,
+                    description=item.description,
+                    reasoning=f"{item.reasoning} (Demoted from Must Have to keep v1 MVP scope lean.)",
+                    priority="Should Have",
+                    implementation_effort=item.implementation_effort,
+                )
+                for item in overflow
+            ]
+            should_have = demoted + should_have
+            should_have.sort(key=lambda item: self._EFFORT_RANK.get(item.implementation_effort, 2))
+            logger.warning(
+                "[MVPAgent] Capped must_have_features at %d; demoted %d overflow item(s) to Should Have.",
+                self.MAX_MUST_HAVE_FEATURES,
+                len(demoted),
+            )
 
         if not core_value:
             core_value = str(idea_context.get("value_proposition") or idea_context.get("proposed_solution") or title)
