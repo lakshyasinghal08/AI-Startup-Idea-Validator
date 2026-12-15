@@ -4,6 +4,7 @@ import asyncio
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.agents.idea_agent import IdeaAgent
 
 MOCK_EXTRACTED_IDEA = {

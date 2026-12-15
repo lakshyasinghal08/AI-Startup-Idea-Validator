@@ -4,6 +4,7 @@ import logging
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.agents.gtm_agent import GoToMarketStrategyAgent
 from app.agents.orchestrator import ValidationOrchestrator
 from app.prompt import GTM_STRATEGY_PROMPT

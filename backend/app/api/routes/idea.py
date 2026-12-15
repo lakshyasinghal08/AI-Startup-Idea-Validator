@@ -6,6 +6,11 @@ Purpose:
     validation pipeline, and retrieving consulting analysis dossiers.
 """
 
+import threading
+from collections import OrderedDict
+
+from fastapi import APIRouter, HTTPException, status
+
 from app.agents.competitor_agent import competitor_agent
 from app.agents.gtm_agent import gtm_agent
 from app.agents.idea_agent import idea_agent
@@ -26,9 +31,12 @@ from app.schemas.response_schema import ApiResponse
 from app.services.advisor_service import advisor_service
 from app.services.llm_service import llm_service
 from app.utils.helpers import generate_short_id
-from fastapi import APIRouter, HTTPException, status
 
 router = APIRouter(prefix="/idea", tags=["Idea Validation"])
+
+_REPORT_CACHE_LOCK = threading.RLock()
+_REPORT_CACHE: OrderedDict[str, IdeaValidationResponse] = OrderedDict()
+_MAX_CACHED_REPORTS = 200
 
 # Route-level orchestrator bound to shared agent singletons for Milestone 2 sequencing
 # and transparent testability.
@@ -184,11 +192,19 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         gtm_strategy=gtm_data,
     )
 
-    advisor_service.store_session(
+    cached_advisor_context = advisor_service.store_session(
         session_id=generated_id,
         pipeline_context=orchestrated.get("pipeline_context") or orchestrated,
         report_data=response_payload.model_dump(),
     )
+    response_payload.advisor_context = cached_advisor_context
+
+    with _REPORT_CACHE_LOCK:
+        if generated_id in _REPORT_CACHE:
+            _REPORT_CACHE.move_to_end(generated_id)
+        _REPORT_CACHE[generated_id] = response_payload
+        while len(_REPORT_CACHE) > _MAX_CACHED_REPORTS:
+            _REPORT_CACHE.popitem(last=False)
 
     return ApiResponse(
         success=True,
@@ -218,6 +234,15 @@ def get_idea_validation(idea_id: str) -> ApiResponse[IdeaValidationResponse]:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Report with ID '{idea_id}' not found",
+        )
+
+    with _REPORT_CACHE_LOCK:
+        cached_report = _REPORT_CACHE.get(idea_id)
+    if cached_report is not None:
+        return ApiResponse(
+            success=True,
+            data=cached_report,
+            message="Report retrieved successfully",
         )
 
     val_scores = ValidationScores(overall=82.0, feasibility=85.0, market_demand=82.0, uniqueness=81.0)
@@ -276,6 +301,10 @@ def get_idea_validation(idea_id: str) -> ApiResponse[IdeaValidationResponse]:
         swot=swot_obj,
         summary="Historical report retrieval.",
         market_sizing={"tam": "$12.8B", "sam": "$2.6B", "som": "$185M"},
+    )
+    mock_response.advisor_context = advisor_service.store_session(
+        session_id=idea_id,
+        report_data=mock_response.model_dump(),
     )
 
     return ApiResponse(

@@ -12,12 +12,13 @@ Milestone Notes:
 
 from contextlib import asynccontextmanager
 
-from app.api.routes import advisor_router, health_router, idea_router, search_router
-from app.core.config import settings
-from app.core.logging import logger
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+
+from app.api.routes import advisor_router, health_router, idea_router, search_router
+from app.core.config import settings
+from app.core.logging import logger
 
 
 @asynccontextmanager

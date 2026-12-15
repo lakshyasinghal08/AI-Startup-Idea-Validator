@@ -22,7 +22,7 @@ def setup_logging() -> logging.Logger:
     Initializes and returns the root application logger.
     """
     logger = logging.getLogger("startup_validator")
-    
+
     # Avoid duplicate handlers if reloaded
     if not logger.handlers:
         log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)

@@ -1,14 +1,14 @@
 # Data Models & Schema Specification
 
 **Project:** AI-Based Startup Idea Validator with Market Analysis Assistance  
-**Program:** Infosys Springboard Virtual Internship 7.0 — Milestone 1  
-**Scope:** Milestone 1 Core Models & Future Planned Data Schemas  
+**Program:** Infosys Springboard Virtual Internship 7.0 — Milestones 1–3  
+**Scope:** Request/Response Schemas, Agent Outputs, MVP, GTM & Conversational Advisor Contracts  
 
 ---
 
 ## 1. Overview
 
-This document specifies the core data models, request/response contracts, and schema validations implemented in Milestone 1 of the **AI Startup Idea Validator**.
+This document specifies the data models, Pydantic v2 request/response contracts, and schema validations implemented across Milestones 1–3 of the **AI Startup Idea Validator**.
 
 ### Strategic Database Decision (Milestone 1)
 * **Zero Database Overhead**: In Milestone 1, the system does NOT use PostgreSQL or any external database.
@@ -185,15 +185,20 @@ In the event of a configuration or validation error, the API returns:
 
 ---
 
-## 5. Future Planned Features (Milestone 2 and Beyond)
+## 5. Milestone 3 Schemas & Milestone 4–5 Roadmap
 
-The following persistence models and schemas are planned for subsequent milestones:
+Implemented in Milestone 3 (`backend/app/schemas/idea_schema.py`):
+* **`SWOTRiskOutput`:** 4-quadrant SWOT arrays paired with `business_risks`, `technical_risks`, `market_risks`, `regulatory_risks`, `risk_severity`, `risk_mitigation_recommendations`, and `overall_strategic_summary`.
+* **`MVPRecommendationOutput`:** `core_value_proposition`, MoSCoW feature lists (`must_have_features`, `should_have_features`, `could_have_features`, `wont_have_features`), `recommended_development_priority`, `suggested_tech_stack`, `estimated_mvp_timeline`, `validation_metrics`, and `success_criteria`.
+* **`GoToMarketStrategyOutput`:** 16 strongly typed launch sections (`executive_gtm_summary`, `ideal_customer_profile`, `beachhead_market`, `customer_segments`, `positioning_statement`, `unique_selling_proposition`, `pricing_strategy`, `customer_acquisition_channels`, `marketing_strategy`, `sales_strategy`, `launch_plan`, `first_100_customers_strategy`, `growth_roadmap`, `key_business_kpis`, `risks_during_launch`, `success_metrics`).
+* **`AdvisorChatRequest` & `ConversationalAdvisorOutput`:** Request (`session_id`, `message`, optional `report_context`) and response (`success`, `answer`, `referenced_sections`, `actionable_next_steps`, `follow_up_questions`, `follow_up_prompts`) for cached session Q&A.
+* **`IdeaValidationResponse`:** Includes backward-compatible Milestone 1–2 fields plus optional `mvp_recommendations`, `gtm_strategy`, and `advisor_context`.
 
-1. **Persistent Database Entities (PostgreSQL via SQLAlchemy 2.0)**:
-   * `StartupIdeaEntity`: Relational table storing founder submissions, timestamping, and user associations.
-   * `SearchResultCacheEntity`: Database table caching Tavily search queries and result items with TTL (Time-to-Live) expiration.
-   * `ValidationReportEntity`: Storage for generated SWOT matrices, market sizing estimates, and PDF URLs.
-2. **User Authentication & Accounts**:
-   * User management, OAuth2 JWT bearer tokens, and historical idea tracking per user account.
-3. **Report Generation Models**:
-   * Multi-page PDF generation schemas and downloadable report links.
+Planned for Milestones 4–5:
+
+1. **Persistent Database Entities (PostgreSQL via SQLAlchemy 2.0):**
+   * `StartupIdeaEntity`, `SearchResultCacheEntity`, and `ValidationReportEntity`.
+2. **User Authentication & Workspaces:**
+   * OAuth2 JWT accounts and persistent saved report history.
+3. **Extended Presentation Exports:**
+   * Slide deck and DOCX export models alongside existing Markdown/Print/PDF support.

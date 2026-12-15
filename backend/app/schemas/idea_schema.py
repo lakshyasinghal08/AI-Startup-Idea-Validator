@@ -341,6 +341,10 @@ class IdeaValidationResponse(BaseModel):
         default=None,
         description="Optional Milestone 3 Go-To-Market launch strategy",
     )
+    advisor_context: dict[str, Any] | None = Field(
+        default=None,
+        description="Optional cached dossier context used for Conversational Advisor follow-up chat",
+    )
 
 
 class MarketSearchRequest(BaseModel):

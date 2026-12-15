@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import httpx
+
 from app.core.config import settings
 from app.core.logging import logger
 

@@ -544,7 +544,7 @@ export const ReportView = ({ report, onReset }) => {
             <GoToMarketSection gtm={report.gtm_strategy} />
           </div>
 
-          {/* 8. OVERALL SCORE & CONCLUSION */}
+          {/* 9. OVERALL SCORE & CONCLUSION */}
           <div id="report-conclusion" className="space-y-6 scroll-mt-24">
             <Card
               title="Overall Score Breakdown"
@@ -607,7 +607,7 @@ export const ReportView = ({ report, onReset }) => {
             </div>
           </div>
 
-          {/* 9. ASK YOUR STARTUP ADVISOR */}
+          {/* 10. ASK YOUR STARTUP ADVISOR */}
           <div id="report-advisor" className="scroll-mt-24">
             <AdvisorPanel report={report} />
           </div>

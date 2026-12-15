@@ -34,6 +34,11 @@ body {
     display: none !important;
   }
 
+  .print-expand {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
   body {
     background-color: #ffffff !important;
   }

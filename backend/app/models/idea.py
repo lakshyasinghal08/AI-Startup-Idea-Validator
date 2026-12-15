@@ -21,7 +21,7 @@ from typing import Any
 class StartupIdea:
     """
     Domain entity representing an entrepreneur's submitted startup idea.
-    
+
     Milestone 1: Operates in-memory.
     Milestone 5+: Maps to 'startup_ideas' PostgreSQL table.
     """
@@ -56,7 +56,7 @@ class StartupIdea:
 class ValidationReport:
     """
     Domain entity storing synthesized multi-agent validation results and scores.
-    
+
     Milestone 1: Operates in-memory.
     Milestone 5+: Maps to 'validation_reports' PostgreSQL table.
     """

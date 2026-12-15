@@ -21,8 +21,17 @@ export const QuickSummaryGrid = React.memo(({ report }) => {
     compCount >= 4 ? `Crowded (${compCount} Direct)` : compCount >= 2 ? `Moderate (${compCount} Direct)` : 'Emerging';
   const riskLevel =
     riskCount >= 4 ? 'Elevated' : feasibility >= 80 ? 'Manageable' : 'Moderate';
+  const rawTimeline = report.mvp_recommendations?.estimated_mvp_timeline;
+  const conciseTimeline =
+    typeof rawTimeline === 'string' && rawTimeline.trim()
+      ? rawTimeline.trim().split(/[.(]/)[0].trim()
+      : '';
   const timeToMarket =
-    feasibility >= 82 ? '60–90 Days (MVP)' : '90–120 Days';
+    conciseTimeline && conciseTimeline.length <= 28
+      ? conciseTimeline
+      : feasibility >= 82
+        ? '60–90 Days (MVP)'
+        : '90–120 Days';
 
   const summaryCards = [
     {

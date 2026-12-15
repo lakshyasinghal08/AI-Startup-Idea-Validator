@@ -14,6 +14,8 @@ import sys
 import unittest
 from unittest.mock import patch
 
+from fastapi import HTTPException
+
 from app.api.routes.health import check_health
 from app.api.routes.idea import get_idea_validation, validate_idea
 from app.api.routes.search import search_market
@@ -30,7 +32,6 @@ from app.schemas.idea_schema import (
     MVPFeatureItem,
     MVPRecommendationOutput,
 )
-from fastapi import HTTPException
 
 
 def _extract_paths(fastapi_app):
@@ -205,6 +206,19 @@ class TestHealthAndRoutes(unittest.TestCase):
         self.assertIn("tam", response.data.market_sizing)
         self.assertEqual(response.data.mvp_recommendations, MOCK_MVP_DATA)
         self.assertEqual(response.data.gtm_strategy, MOCK_GTM_DATA)
+        self.assertIsInstance(response.data.advisor_context, dict)
+        assert response.data.advisor_context is not None
+        self.assertIn("startup_idea", response.data.advisor_context)
+        self.assertIn("mvp_recommendations", response.data.advisor_context)
+        self.assertIn("gtm_strategy", response.data.advisor_context)
+
+        retrieved = get_idea_validation(response.data.id)
+        self.assertTrue(retrieved.success)
+        assert retrieved.data is not None
+        self.assertEqual(retrieved.data.id, response.data.id)
+        self.assertEqual(retrieved.data.title, "CleanRoute AI")
+        self.assertEqual(retrieved.data.mvp_recommendations, MOCK_MVP_DATA)
+        self.assertEqual(retrieved.data.gtm_strategy, MOCK_GTM_DATA)
 
     @patch("app.api.routes.idea.gtm_agent.execute", side_effect=RuntimeError("Transient GTM error"))
     @patch("app.api.routes.idea.mvp_agent.execute", return_value=MOCK_MVP_DATA)

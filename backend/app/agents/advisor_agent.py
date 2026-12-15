@@ -71,7 +71,17 @@ class AdvisorAgent:
         if not result:
             raise ValueError("Advisor returned an empty response.")
 
-        answer = str(result.get("answer") or result.get("response") or "").strip()
+        raw_answer = result.get("answer") or result.get("response")
+        if isinstance(raw_answer, dict):
+            raw_answer = (
+                raw_answer.get("summary")
+                or raw_answer.get("text")
+                or raw_answer.get("answer")
+                or json.dumps(raw_answer, ensure_ascii=False)
+            )
+        elif isinstance(raw_answer, list):
+            raw_answer = "\n".join(str(item).strip() for item in raw_answer if str(item).strip())
+        answer = str(raw_answer or "").strip()
         if not answer:
             raise ValueError("Advisor response is missing the answer field.")
 

@@ -13,8 +13,9 @@ Milestone Notes:
 from datetime import UTC, datetime
 from typing import Any
 
-from app.core.config import settings
 from fastapi import APIRouter, status
+
+from app.core.config import settings
 
 router = APIRouter(prefix="/health", tags=["Health"])
 

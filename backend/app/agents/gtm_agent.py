@@ -12,6 +12,8 @@ import time
 from collections.abc import Callable
 from typing import Any, TypeVar
 
+from pydantic import BaseModel
+
 from app.core.logging import logger
 from app.prompt import GTM_STRATEGY_PROMPT
 from app.schemas.idea_schema import (
@@ -38,7 +40,6 @@ from app.utils.helpers import (
     summarize_market_context,
     summarize_swot_context,
 )
-from pydantic import BaseModel
 
 TModel = TypeVar("TModel", bound=BaseModel)
 

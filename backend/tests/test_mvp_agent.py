@@ -4,6 +4,7 @@ import logging
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.agents.mvp_agent import MVPRecommendationAgent
 from app.agents.orchestrator import ValidationOrchestrator
 from app.prompt import MVP_RECOMMENDATION_PROMPT
@@ -307,3 +308,45 @@ def test_mvp_agent_llm_failure_propagates_and_orchestrator_falls_back_gracefully
     assert result["mvp_recommendations"] is None
     assert "MVP Recommendation" in result["stage_timings"]
     assert any("MVP Recommendation" in warning for warning in result["warnings"])
+
+
+def test_mvp_agent_normalizes_effort_sorts_buckets_and_caps_must_have_scope():
+    mock_llm = MagicMock()
+    mock_llm.generate_structured_json_sync.return_value = {
+        "core_value_proposition": "Validate automated interview practice loops.",
+        "must_have_features": [
+            {"name": "Heavy Feature", "description": "Complex", "reasoning": "Core", "effort": "hard"},
+            {"name": "Quick Feature", "description": "Fast", "reasoning": "Core", "effort": "easy"},
+            {"name": "Med Feature 1", "description": "Moderate", "reasoning": "Core", "effort": "moderate"},
+            {"name": "Med Feature 2", "description": "Normal", "reasoning": "Core", "effort": "normal"},
+            {"name": "Quick Feature 2", "description": "Small", "reasoning": "Core", "effort": "small"},
+            {"name": "Overflow Feature", "description": "Extra", "reasoning": "Overflow", "effort": "quick"},
+        ],
+        "should_have_features": [
+            {"name": "Existing Should", "description": "Near term", "reasoning": "Retention", "effort": "large"}
+        ],
+    }
+
+    agent = MVPRecommendationAgent(service=mock_llm)
+    output = agent.execute(MOCK_IDEA)
+
+    # Sorted Low -> Medium -> High before capping to MAX_MUST_HAVE_FEATURES (5); High item demoted
+    assert len(output.must_have_features) == 5
+    assert [f.implementation_effort for f in output.must_have_features] == [
+        "Low",
+        "Low",
+        "Low",
+        "Medium",
+        "Medium",
+    ]
+    demoted_names = [f.name for f in output.should_have_features]
+    assert "Heavy Feature" in demoted_names
+    assert any(f.implementation_effort == "High" and f.priority == "Should Have" for f in output.should_have_features)
+
+    # Missing must-have features must raise ValueError
+    mock_llm.generate_structured_json_sync.return_value = {
+        "core_value_proposition": "Core value only",
+        "must_have_features": [],
+    }
+    with pytest.raises(ValueError, match="Must Have"):
+        agent.execute(MOCK_IDEA)

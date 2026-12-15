@@ -20,7 +20,7 @@ from typing import Any
 class SearchResultCache:
     """
     Domain entity for cached search results and market intelligence snippets.
-    
+
     Milestone 1: Operates in-memory.
     Milestone 5+: Maps to 'search_result_caches' PostgreSQL table.
     """

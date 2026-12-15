@@ -1,4 +1,38 @@
-# Cross-Industry Sample Validation Report (Staging QA)
+# Cross-Industry Sample Validation Report (Milestone 3 Final QA)
+
+**Project:** AI-Based Startup Idea Validator with Market Analysis Assistance  
+**Project Version:** `1.0.0` (Milestone 3 Complete)  
+**Latest Full 8-Stage QA Date:** December 13, 2026  
+**QA Author:** Lakshya Singhal  
+**Test Status:** ✅ **4 / 4 Full 8-Stage Scenarios Passed** (Validation + Cached Conversational Advisor)
+
+---
+
+## Part A: Milestone 3 End-to-End 8-Stage Pipeline + Advisor Verification (December 13, 2026)
+
+Verified via FastAPI `TestClient(app)` against live **Tavily AI Search API** and **Groq Cloud LPU** (`openai/gpt-oss-120b` with automatic `openai/gpt-oss-20b` fallback) executing the full Milestone 3 sequence:
+`IdeaAgent -> SearchAgent -> MarketAgent -> CompetitorAgent -> SWOTAgent -> MVPRecommendationAgent -> GoToMarketStrategyAgent -> ReportAgent -> AdvisorService/AdvisorAgent`.
+
+| Test ID | Startup Domain | Generated Title (`Session ID`) | Latency | Competitors Found | SWOT (S/W/O/T) | MVP | GTM | Advisor Follow-Up | Result |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **TC-01** | EdTech & Career Tech | `InterviewPrep AI` (`idea_d8657b75`) | `173.24s` | 1 (`Career Clutch AI`) | Active | ✅ | ✅ | ✅ (`40.61s`) | ✅ **PASS** |
+| **TC-02** | AgriTech & IoT | `SmartFarm` (`idea_042710f8`) | `174.23s` | 1 (`AgriTech`) | Active | ✅ | ✅ | ✅ (`45.87s`) | ✅ **PASS** |
+| **TC-03** | HealthTech | `ClinicAI Intake` (`idea_9857efc9`) | `136.31s` | 1 (`DentalBase`) | `5 / 4 / 4 / 4` | ✅ (`5` must-have, 8 wks) | ✅ (US Southeast dental clinics) | ✅ (`54.43s`, refs: `Go-To-Market Strategy`) | ✅ **PASS** |
+| **TC-04** | Logistics & CleanTech SaaS | `EcoRoute AI` (`idea_89c2f89d`) | `151.26s` | 6 (`Moovs`, `SAP TMS`, `Oracle TMS`, `Manhattan TMS`, `Blue Yonder`, `Infor`) | `4 / 4 / 4 / 4` | ✅ (`4` must-have, 8 wks) | ✅ (Mid-west dry-van fleets 20-60 trucks) | ✅ (`1.99s`, refs: `SWOT Analysis`, `Risk Mitigation Recommendations`) | ✅ **PASS** |
+
+### Key Observed Highlights (Milestone 3)
+1. **Zero Duplicate Searches on Advisor Follow-Ups:** In every scenario (`TC-01`–`TC-04`), `POST /api/v1/advisor/chat` resolved strictly from cached `PipelineContext` in `AdvisorService`, without invoking `TavilySearchService` or re-running upstream pipeline stages.
+2. **Groq Token-Budget & Truncation Resilience:** Prompt compaction in `helpers.py`, `competitor_agent.py`, `gtm_agent.py`, and `advisor_service.py` kept payloads under Groq's `8,000 TPM` request limit; stack-aware JSON closure (`LLMService._close_truncated_json`) cleanly recovered truncated GTM output in `TC-04`, and `LLMService` cascaded cleanly to `openai/gpt-oss-20b` when `openai/gpt-oss-120b` hit daily TPD limits during rapid back-to-back testing.
+3. **Production Deployment Health Check (December 13, 2026):**
+   - Render Health (`https://ai-startup-idea-validator-rlfz.onrender.com/api/v1/health/`): `HTTP 200` (`status: "healthy"`, `environment: "staging"`).
+   - CORS Preflight (`OPTIONS /api/v1/idea/validate`, Origin: `https://ai-startup-idea-validator-zeta.vercel.app`): `HTTP 200` (`Access-Control-Allow-Origin` matched).
+   - Vercel Frontend (`https://ai-startup-idea-validator-zeta.vercel.app/`): `HTTP 200`.
+
+---
+
+## Part B: Milestone 2 Staging Baseline Report (December 8, 2026)
+
+> Preserved below as the historical Milestone 2 staging baseline.
 
 **Project:** AI-Based Startup Idea Validator with Market Analysis Assistance  
 **Project Version:** `1.0.0` (Milestone 2)  

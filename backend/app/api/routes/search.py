@@ -11,6 +11,8 @@ Milestone Notes:
     - Milestone 1: Live Tavily API integration with structured search results and fallback resilience.
 """
 
+from fastapi import APIRouter, HTTPException, status
+
 from app.core.logging import logger
 from app.schemas.idea_schema import (
     MarketSearchRequest,
@@ -23,7 +25,6 @@ from app.services.tavily_service import (
     TavilySearchError,
     tavily_service,
 )
-from fastapi import APIRouter, HTTPException, status
 
 router = APIRouter(prefix="/search", tags=["Market Search"])
 
