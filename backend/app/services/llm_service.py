@@ -657,26 +657,12 @@ class LLMService:
         return None
 
     @staticmethod
-    def _close_truncated_json(candidate: str) -> dict[str, Any] | None:
-        """Close arbitrary nested strings/arrays/objects when an LLM response is truncated mid-output."""
-        cleaned = candidate.rstrip()
-        for _ in range(4):
-            updated = re.sub(
-                r'(?:,\s*"[^"]*"\s*:\s*|,\s*"[^"]*"\s*|:\s*|,\s*)$',
-                "",
-                cleaned,
-            ).rstrip()
-            if updated == cleaned:
-                break
-            cleaned = updated
-
-        if not cleaned:
-            return None
-
+    def _scan_json_state(snippet: str) -> tuple[bool, bool, str]:
+        """Return (in_string, trailing_escape, closing_bracket_suffix) for a JSON prefix."""
         stack: list[str] = []
         in_string = False
         escape = False
-        for ch in cleaned:
+        for ch in snippet:
             if in_string:
                 if escape:
                     escape = False
@@ -684,26 +670,68 @@ class LLMService:
                     escape = True
                 elif ch == '"':
                     in_string = False
-            else:
-                if ch == '"':
-                    in_string = True
-                elif ch == "{":
-                    stack.append("}")
-                elif ch == "[":
-                    stack.append("]")
-                elif ch in ("}", "]") and stack and stack[-1] == ch:
-                    stack.pop()
+            elif ch == '"':
+                in_string = True
+            elif ch == "{":
+                stack.append("}")
+            elif ch == "[":
+                stack.append("]")
+            elif ch in ("}", "]") and stack and stack[-1] == ch:
+                stack.pop()
+        return in_string, escape, "".join(reversed(stack))
 
+    @staticmethod
+    def _close_truncated_json(candidate: str) -> dict[str, Any] | None:
+        """Close arbitrary nested strings/arrays/objects when an LLM response is truncated mid-output."""
+        cleaned = candidate.rstrip()
+        if not cleaned:
+            return None
+
+        in_string, escape, _ = LLMService._scan_json_state(cleaned)
         if escape:
             cleaned = cleaned[:-1]
         if in_string:
             cleaned += '"'
 
-        # Strip any dangling key/colon revealed only after closing string or trimming
-        cleaned = re.sub(r',\s*"[^"]*"\s*$', "", cleaned.rstrip())
-        cleaned = re.sub(r",\s*$", "", cleaned.rstrip())
+        # Strip any dangling key/colon/open-brace tail (e.g. `, "key":`, `{"key"`, `, {`)
+        for _ in range(6):
+            updated = re.sub(
+                r'(?:,\s*\{\s*"[^"]*"\s*(?::\s*)?|,\s*"[^"]*"\s*(?::\s*)?|,\s*\{\s*|:\s*|,\s*)$',
+                "",
+                cleaned.rstrip(),
+            ).rstrip()
+            if updated == cleaned:
+                break
+            cleaned = updated
 
-        return LLMService._try_loads_dict(cleaned + "".join(reversed(stack)))
+        # Handle first-key truncation inside an object: `{"key"` or `{"key":` -> `{}`
+        cleaned = re.sub(r'(\{\s*)"[^"]*"\s*(?::\s*)?$', r"\1", cleaned.rstrip())
+        if not cleaned:
+            return None
+
+        _, _, suffix = LLMService._scan_json_state(cleaned)
+        repaired = LLMService._try_loads_dict(cleaned + suffix)
+        if repaired is not None:
+            return repaired
+
+        # Progressive comma-rollback fallback if an element tail remained malformed
+        trim_pos = len(cleaned)
+        for _ in range(5):
+            comma_idx = cleaned.rfind(",", 0, trim_pos)
+            if comma_idx <= 0:
+                break
+            prefix = cleaned[:comma_idx].rstrip()
+            p_in_str, p_esc, p_suffix = LLMService._scan_json_state(prefix)
+            if p_esc:
+                prefix = prefix[:-1]
+            if p_in_str:
+                _, _, p_suffix = LLMService._scan_json_state(prefix + '"')
+                prefix += '"'
+            attempt = LLMService._try_loads_dict(prefix + p_suffix)
+            if attempt is not None:
+                return attempt
+            trim_pos = comma_idx
+        return None
 
 
 # Singleton instance

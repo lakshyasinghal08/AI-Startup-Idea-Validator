@@ -286,6 +286,8 @@ unless there is a venture-specific validation reason tied to the startup concept
    - Recommend mainstream, battle-tested technologies suited to a lean 1-3 engineer team; never hallucinate non-existent frameworks.
    - Express `estimated_mvp_timeline` realistically (e.g., "6-8 weeks across 3 iterative sprints").
    - Define quantitative `validation_metrics` and sharp go/no-go `success_criteria`.
+5. CONCISENESS & TOKEN BUDGET:
+   - Keep EVERY description, reasoning, and criterion tight (1 crisp sentence, under 25 words), keep `must_have_features` to 3-4 high-leverage items, and limit secondary arrays (`should_have_features`, `could_have_features`, `wont_have_features`, `recommended_development_priority`, `validation_metrics`, `success_criteria`) to 2-3 items so the complete JSON finishes reliably without truncation.
 
 JSON OUTPUT STRUCTURE (Must be strict JSON only):
 {

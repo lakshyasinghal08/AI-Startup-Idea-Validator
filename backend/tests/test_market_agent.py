@@ -2,6 +2,7 @@
 Unit tests for MarketAgent (Market Opportunity & Customer Segmentation).
 """
 
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -83,7 +84,7 @@ def test_market_agent_filters_malformed_snippets():
     mock_llm = MagicMock()
     mock_llm.generate_structured_json_sync.return_value = MOCK_LLM_RESPONSE
 
-    bad_snippets = [
+    bad_snippets: list[Any] = [
         "not-a-dict",
         {"title": "Missing URL", "content": "Some text"},
         {"title": "Valid", "url": "https://example.com/valid", "content": "Valid content"},
@@ -102,7 +103,7 @@ def test_market_agent_raises_on_invalid_idea_input():
     agent = MarketAgent(service=mock_llm)
 
     with pytest.raises(TypeError, match="dictionary"):
-        agent.execute("not-a-dict", SAMPLE_SNIPPETS)  # type: ignore[arg-type]
+        agent.execute(cast(Any, "not-a-dict"), SAMPLE_SNIPPETS)
 
     with pytest.raises(ValueError, match="non-empty dictionary"):
         agent.execute({}, SAMPLE_SNIPPETS)
