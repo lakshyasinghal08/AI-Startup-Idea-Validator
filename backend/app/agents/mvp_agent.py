@@ -10,7 +10,9 @@ Purpose:
 
 import json
 import time
-from typing import Any
+from typing import Any, ClassVar
+
+from pydantic import BaseModel
 
 from app.core.logging import logger
 from app.prompt import MVP_RECOMMENDATION_PROMPT
@@ -29,7 +31,6 @@ from app.utils.helpers import (
     summarize_market_context,
     summarize_swot_context,
 )
-from pydantic import BaseModel
 
 
 class MVPRecommendationAgent:
@@ -38,9 +39,9 @@ class MVPRecommendationAgent:
     grounded in Idea, Market, Competitor, and SWOT intelligence.
     """
 
-    MAX_MUST_HAVE_FEATURES = 5
+    MAX_MUST_HAVE_FEATURES: ClassVar[int] = 5
 
-    _EFFORT_ALIASES: dict[str, str] = {
+    _EFFORT_ALIASES: ClassVar[dict[str, str]] = {
         "low": "Low",
         "easy": "Low",
         "quick": "Low",
@@ -54,7 +55,7 @@ class MVPRecommendationAgent:
         "large": "High",
     }
 
-    _EFFORT_RANK: dict[str, int] = {
+    _EFFORT_RANK: ClassVar[dict[str, int]] = {
         "Low": 1,
         "Medium": 2,
         "High": 3,

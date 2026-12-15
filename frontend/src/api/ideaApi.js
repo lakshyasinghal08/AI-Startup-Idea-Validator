@@ -48,6 +48,14 @@ export const ideaApi = {
   },
 
   /**
+   * Retrieve existing conversation history for an Advisor session
+   * @param {string} sessionId - Validation report/session ID
+   */
+  getAdvisorSession: async (sessionId) => {
+    return apiClient.get(`/advisor/session/${encodeURIComponent(sessionId)}`);
+  },
+
+  /**
    * Clear recorded conversation history for an Advisor session
    * @param {string} sessionId - Validation report/session ID
    */

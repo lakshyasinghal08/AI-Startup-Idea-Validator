@@ -58,6 +58,12 @@ def clean_unique_strings(
                     entry.get("description")
                     or entry.get("risk")
                     or entry.get("summary")
+                    or entry.get("step")
+                    or entry.get("action")
+                    or entry.get("question")
+                    or entry.get("title")
+                    or entry.get("name")
+                    or entry.get("text")
                     or ""
                 )
                 if isinstance(text, str) and text.strip():
@@ -176,7 +182,7 @@ def summarize_market_context(market_data: dict[str, Any] | None) -> dict[str, An
     if not isinstance(market_data, dict) or not market_data:
         return {"status": "Market analysis data not available."}
 
-    return {
+    summary = {
         "industry": _trim_text(market_data.get("industry", ""), 100),
         "market_size": _trim_text(market_data.get("market_size", ""), 160),
         "growth_rate": _trim_text(market_data.get("growth_rate") or market_data.get("cagr", ""), 120),
@@ -187,7 +193,11 @@ def summarize_market_context(market_data: dict[str, Any] | None) -> dict[str, An
         "trends": _trim_list(market_data.get("trends"), 3, 130),
         "opportunities": _trim_list(market_data.get("opportunities"), 3, 130),
         "challenges": _trim_list(market_data.get("challenges"), 3, 130),
+        "demand_drivers": _trim_text(market_data.get("demand_drivers", ""), 180),
     }
+    if market_data.get("market_demand_score") is not None:
+        summary["market_demand_score"] = market_data.get("market_demand_score")
+    return summary
 
 
 def summarize_competitor_context(
@@ -213,11 +223,13 @@ def summarize_competitor_context(
 
     return {
         "direct_competitors": direct_summary,
+        "indirect_competitors": _trim_list(competitor_data.get("indirect_competitors"), 3, 120),
         "market_gaps": _trim_list(competitor_data.get("market_gaps"), 3, 120),
         "market_gap": _trim_text(competitor_data.get("market_gap", ""), 160),
         "competitive_risks": _trim_list(competitor_data.get("risks"), 3, 120),
         "unique_opportunities": _trim_list(competitor_data.get("unique_opportunities"), 3, 120),
         "defensive_moats": _trim_list(competitor_data.get("defensive_moats"), 3, 120),
+        "recommendation": _trim_text(competitor_data.get("recommendation", ""), 160),
         "comparison_summary": _trim_text(competitor_data.get("comparison_summary", ""), 200),
     }
 
@@ -230,16 +242,27 @@ def summarize_swot_context(
     if not isinstance(raw, dict) or not raw:
         return {"status": "SWOT analysis data not available."}
 
-    return {
+    business_risks = _compact_risk_entries(raw.get("business_risks"), 2)
+    technical_risks = _compact_risk_entries(raw.get("technical_risks"), 2)
+    market_risks = _compact_risk_entries(raw.get("market_risks"), 2)
+    regulatory_risks = _compact_risk_entries(raw.get("regulatory_risks"), 2)
+    if not (business_risks or technical_risks or market_risks or regulatory_risks) and raw.get("risks"):
+        business_risks = _compact_risk_entries(raw.get("risks"), 4)
+
+    summary: dict[str, Any] = {
         "strengths": _compact_swot_entries(raw.get("strengths"), 3),
         "weaknesses": _compact_swot_entries(raw.get("weaknesses"), 3),
         "opportunities": _compact_swot_entries(raw.get("opportunities"), 3),
         "threats": _compact_swot_entries(raw.get("threats"), 3),
-        "business_risks": _compact_risk_entries(raw.get("business_risks"), 2),
-        "technical_risks": _compact_risk_entries(raw.get("technical_risks"), 2),
-        "market_risks": _compact_risk_entries(raw.get("market_risks"), 2),
+        "business_risks": business_risks,
+        "technical_risks": technical_risks,
+        "market_risks": market_risks,
+        "regulatory_risks": regulatory_risks,
         "risk_mitigation_recommendations": _trim_list(
             raw.get("risk_mitigation_recommendations"), 3, 130
         ),
         "overall_strategic_summary": _trim_text(raw.get("overall_strategic_summary", ""), 200),
     }
+    if raw.get("risk_severity"):
+        summary["risk_severity"] = raw.get("risk_severity")
+    return summary

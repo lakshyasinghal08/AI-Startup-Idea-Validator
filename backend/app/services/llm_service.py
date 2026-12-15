@@ -15,13 +15,15 @@ Directives:
     - If provider call fails, raise a descriptive RuntimeError.
 """
 
+import importlib
 import json
 import os
 import re
 import warnings
-from typing import Any
+from typing import Any, cast
 
 import httpx
+
 from app.core.config import settings
 from app.core.logging import logger
 from app.prompt import IDEA_ANALYSIS_PROMPT
@@ -31,38 +33,29 @@ class LLMConfigurationError(RuntimeError):
     """Raised when the LLM service is missing valid configuration."""
 
 
-# Safe SDK Imports
-try:
-    from google import genai
-    from google.genai import types as genai_types
-    HAS_GOOGLE_GENAI = True
-except ImportError:
-    HAS_GOOGLE_GENAI = False
-    genai = None  # type: ignore
-    genai_types = None  # type: ignore
+def _load_optional_module(module_name: str, attr_name: str | None = None) -> Any:
+    """Safely load an optional third-party SDK module/attribute without import errors."""
+    try:
+        mod = importlib.import_module(module_name)
+        return getattr(mod, attr_name, None) if attr_name else mod
+    except ImportError:
+        return None
+
+
+# Safe Optional SDK Imports (loaded dynamically to avoid unresolved import errors when uninstalled)
+genai: Any = _load_optional_module("google.genai")
+HAS_GOOGLE_GENAI: bool = genai is not None
 
 with warnings.catch_warnings():
     warnings.simplefilter("ignore", category=FutureWarning)
-    try:
-        import google.generativeai as legacy_genai
-        HAS_LEGACY_GENAI = True
-    except ImportError:
-        HAS_LEGACY_GENAI = False
-        legacy_genai = None  # type: ignore
+    legacy_genai: Any = _load_optional_module("google.generativeai")
+HAS_LEGACY_GENAI: bool = legacy_genai is not None
 
-try:
-    from openai import OpenAI
-    HAS_OPENAI = True
-except ImportError:
-    HAS_OPENAI = False
-    OpenAI = None  # type: ignore
+OpenAI: Any = _load_optional_module("openai", "OpenAI")
+HAS_OPENAI: bool = OpenAI is not None
 
-try:
-    from groq import Groq
-    HAS_GROQ = True
-except ImportError:
-    HAS_GROQ = False
-    Groq = None  # type: ignore
+Groq: Any = _load_optional_module("groq", "Groq")
+HAS_GROQ: bool = Groq is not None
 
 
 class LLMService:
@@ -216,6 +209,9 @@ class LLMService:
         )
 
         try:
+            if isinstance(raw_response, dict) and raw_response:
+                return cast(dict[str, Any], raw_response)
+
             parsed = self._parse_json(str(raw_response))
 
             if isinstance(parsed, dict) and parsed:
@@ -574,65 +570,86 @@ class LLMService:
     # HELPERS
     # =========================================================================
 
+    @staticmethod
+    def _try_loads_dict(candidate: str) -> dict[str, Any] | None:
+        """Attempt strict, lenient (control-char tolerant), and trailing-comma-repaired JSON dict loads."""
+        attempts = [
+            candidate,
+            re.sub(r",(\s*[}\]])", r"\1", candidate),
+        ]
+        for text_variant in attempts:
+            for strict_flag in (True, False):
+                try:
+                    loaded = json.loads(text_variant, strict=strict_flag)
+                    if isinstance(loaded, dict) and loaded:
+                        return cast(dict[str, Any], loaded)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+        return None
+
     def _parse_json(self, text: str) -> dict[str, Any] | None:
         """Cleans and extracts JSON payload from raw LLM output with robust repair."""
         if not text:
             return None
         cleaned = text.strip()
 
-        # 1. Strip markdown code fences if present
-        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
-        cleaned = re.sub(r"\s*```$", "", cleaned)
-        cleaned = cleaned.strip()
+        # 0. Strip reasoning blocks (e.g. <think>...</think> from reasoning models)
+        cleaned = re.sub(r"<think>[\s\S]*?</think>", "", cleaned, flags=re.IGNORECASE).strip()
 
-        # 2. Extract outermost JSON object boundaries { ... }
+        # 1. Extract fenced JSON block anywhere in output, or strip outer fences
+        fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", cleaned, flags=re.IGNORECASE)
+        if fence_match:
+            cleaned = fence_match.group(1).strip()
+        else:
+            cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+            cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+
+        # 2. Direct JSON load attempt (strict + lenient + trailing comma repair)
+        direct = self._try_loads_dict(cleaned)
+        if direct is not None:
+            return direct
+
+        # 3. Extract JSON object boundaries using raw_decode and outermost { ... }
         if "{" in cleaned:
             start = cleaned.find("{")
-            end = cleaned.rfind("}")
-            if end > start:
-                candidate = cleaned[start : end + 1].strip()
+            decoder = json.JSONDecoder(strict=False)
+            for candidate_src in (cleaned[start:], re.sub(r",(\s*[}\]])", r"\1", cleaned[start:])):
                 try:
-                    parsed = json.loads(candidate)
-                    if isinstance(parsed, dict) and parsed:
-                        return parsed
+                    decoded, _ = decoder.raw_decode(candidate_src)
+                    if isinstance(decoded, dict) and decoded:
+                        return cast(dict[str, Any], decoded)
                 except (json.JSONDecodeError, ValueError):
                     pass
 
-        # 3. Direct JSON load attempt
-        try:
-            parsed = json.loads(cleaned)
-            if isinstance(parsed, dict) and parsed:
-                return parsed
-        except (json.JSONDecodeError, ValueError):
-            pass
+            end = cleaned.rfind("}")
+            if end > start:
+                bounded = self._try_loads_dict(cleaned[start : end + 1].strip())
+                if bounded is not None:
+                    return bounded
 
         # 4. Truncation repair: try closing dangling structures
         if "{" in cleaned:
             start = cleaned.find("{")
-            candidate = cleaned[start:].strip()
-            # Attempt repairs by stripping trailing commas and appending closing brackets
+            candidate = re.sub(r",(\s*[}\]])", r"\1", cleaned[start:].strip())
             candidate = re.sub(r",\s*$", "", candidate)
             repair_suffixes = [
                 "}",
                 "]}",
                 "]}}",
-                "\"}",
-                "\"]}",
-                "\"]}}",
-                "\"}]}",
-                "\"}]}}",
+                '"}',
+                '"]}',
+                '"]}}',
+                '"}]}',
+                '"}]}}',
             ]
             for suffix in repair_suffixes:
-                try:
-                    repaired = json.loads(candidate + suffix)
-                    if isinstance(repaired, dict) and repaired:
-                        logger.info("[LLMService] Successfully recovered truncated JSON using suffix '%s'", suffix)
-                        return repaired
-                except (json.JSONDecodeError, ValueError):
-                    continue
+                repaired = self._try_loads_dict(candidate + suffix)
+                if repaired is not None:
+                    logger.info("[LLMService] Successfully recovered truncated JSON using suffix '%s'", suffix)
+                    return repaired
 
             repaired_stack = self._close_truncated_json(candidate)
-            if isinstance(repaired_stack, dict) and repaired_stack:
+            if repaired_stack is not None:
                 logger.info("[LLMService] Successfully recovered truncated JSON via bracket stack closure.")
                 return repaired_stack
 
@@ -684,13 +701,9 @@ class LLMService:
 
         # Strip any dangling key/colon revealed only after closing string or trimming
         cleaned = re.sub(r',\s*"[^"]*"\s*$', "", cleaned.rstrip())
-        cleaned = re.sub(r',\s*$', "", cleaned.rstrip())
+        cleaned = re.sub(r",\s*$", "", cleaned.rstrip())
 
-        try:
-            parsed = json.loads(cleaned + "".join(reversed(stack)))
-            return parsed if isinstance(parsed, dict) and parsed else None
-        except (json.JSONDecodeError, ValueError):
-            return None
+        return LLMService._try_loads_dict(cleaned + "".join(reversed(stack)))
 
 
 # Singleton instance

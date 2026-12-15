@@ -92,16 +92,21 @@ class AdvisorService:
             mvp_data = cls._serialize_value(pipeline_context.get("mvp_recommendations")) or {}
             gtm_data = cls._serialize_value(pipeline_context.get("gtm_strategy")) or {}
         else:
+            raw_embedded_ctx = report.get("advisor_context")
+            embedded_ctx: dict[str, Any] = raw_embedded_ctx if isinstance(raw_embedded_ctx, dict) else {}
+            raw_embedded_idea = embedded_ctx.get("startup_idea")
+            embedded_idea: dict[str, Any] = raw_embedded_idea if isinstance(raw_embedded_idea, dict) else {}
             idea_data = {
-                "startup_name": report.get("title", "Startup Venture"),
-                "industry": report.get("industry", ""),
-                "problem_statement": report.get("problem_statement", ""),
-                "proposed_solution": report.get("proposed_solution", ""),
-                "target_customers": report.get("target_customers", ""),
-                "business_model": report.get("business_model", ""),
-                "value_proposition": report.get("executive_summary", ""),
+                "startup_name": embedded_idea.get("startup_name") or report.get("title", "Startup Venture"),
+                "original_idea": embedded_idea.get("original_idea") or report.get("startup_overview", ""),
+                "industry": embedded_idea.get("industry") or report.get("industry", ""),
+                "problem_statement": embedded_idea.get("problem_statement") or report.get("problem_statement", ""),
+                "proposed_solution": embedded_idea.get("proposed_solution") or report.get("proposed_solution", ""),
+                "target_customers": embedded_idea.get("target_customers") or report.get("target_customers", ""),
+                "business_model": embedded_idea.get("business_model") or report.get("business_model", ""),
+                "value_proposition": embedded_idea.get("value_proposition") or report.get("executive_summary", ""),
             }
-            raw_search = list(report.get("search_results") or [])
+            raw_search = list(report.get("search_results") or embedded_ctx.get("search_results") or [])
             market_data = dict(report.get("market_analysis") or report.get("market_potential") or {})
             competitor_data = dict(report.get("competitor_analysis") or {})
             swot_raw = cls._serialize_value(report.get("swot_analysis") or report.get("swot")) or {}
@@ -110,6 +115,8 @@ class AdvisorService:
                 swot_data.setdefault("risks", report.get("risks"))
             if report.get("opportunities"):
                 swot_data.setdefault("opportunities", report.get("opportunities"))
+            if report.get("recommendations"):
+                swot_data.setdefault("risk_mitigation_recommendations", report.get("recommendations"))
             mvp_data = cls._serialize_value(report.get("mvp_recommendations")) or {}
             gtm_data = cls._serialize_value(report.get("gtm_strategy")) or {}
 
@@ -138,8 +145,9 @@ class AdvisorService:
                         "name": str(f.get("name", ""))[:70],
                         "effort": str(f.get("implementation_effort", ""))[:30],
                         "description": str(f.get("description") or "")[:90],
+                        "reasoning": str(f.get("reasoning") or "")[:80],
                     }
-                    for f in (mvp_data.get("must_have_features") or [])[:4]
+                    for f in (mvp_data.get("must_have_features") or [])[:5]
                     if isinstance(f, dict)
                 ],
                 "should_have_features": [
@@ -152,6 +160,14 @@ class AdvisorService:
                     for f in (mvp_data.get("wont_have_features") or [])[:2]
                     if isinstance(f, dict)
                 ],
+                "recommended_development_priority": [
+                    {
+                        "phase": str(p.get("phase", ""))[:40],
+                        "focus": str(p.get("focus", ""))[:90],
+                    }
+                    for p in (mvp_data.get("recommended_development_priority") or [])[:4]
+                    if isinstance(p, dict)
+                ],
                 "suggested_tech_stack": [
                     f"{t.get('layer', '')}: {t.get('technology', '')}"[:60]
                     for t in (mvp_data.get("suggested_tech_stack") or [])[:4]
@@ -161,6 +177,11 @@ class AdvisorService:
                     {"metric": str(m.get("metric", ""))[:60], "target": str(m.get("target", ""))[:60]}
                     for m in (mvp_data.get("validation_metrics") or [])[:3]
                     if isinstance(m, dict)
+                ],
+                "success_criteria": [
+                    str(c.get("criterion", ""))[:80]
+                    for c in (mvp_data.get("success_criteria") or [])[:3]
+                    if isinstance(c, dict)
                 ],
             }
 
@@ -180,6 +201,11 @@ class AdvisorService:
                     "pain_points": [str(p)[:80] for p in (icp.get("core_pain_points") or [])[:2]],
                 } if isinstance(icp, dict) else {},
                 "beachhead_market": str(beachhead.get("statement", "") if isinstance(beachhead, dict) else beachhead)[:140],
+                "customer_segments": [
+                    f"{s.get('segment', '')} ({s.get('priority', '')})"[:70]
+                    for s in (gtm_data.get("customer_segments") or [])[:3]
+                    if isinstance(s, dict)
+                ],
                 "positioning_statement": str(pos.get("statement", "") if isinstance(pos, dict) else pos)[:140],
                 "unique_selling_proposition": str(usp.get("statement", "") if isinstance(usp, dict) else usp)[:140],
                 "pricing_strategy": {
@@ -191,10 +217,33 @@ class AdvisorService:
                     for c in (gtm_data.get("customer_acquisition_channels") or [])[:3]
                     if isinstance(c, dict)
                 ],
+                "marketing_strategy": [
+                    f"{m.get('pillar', '')}: {str(m.get('description') or '')[:70]}"[:90]
+                    for m in (gtm_data.get("marketing_strategy") or [])[:3]
+                    if isinstance(m, dict)
+                ],
+                "sales_strategy": [
+                    f"{s.get('pillar', '')}: {str(s.get('description') or '')[:70]}"[:90]
+                    for s in (gtm_data.get("sales_strategy") or [])[:3]
+                    if isinstance(s, dict)
+                ],
+                "launch_plan": [
+                    {
+                        "phase": str(p.get("phase", ""))[:40],
+                        "objectives": [str(o)[:60] for o in (p.get("objectives") or [])[:2]],
+                    }
+                    for p in (gtm_data.get("launch_plan") or [])[:3]
+                    if isinstance(p, dict)
+                ],
                 "first_100_customers": [
                     f"{s.get('step', '')} ({s.get('target_channel', '')}): {str(s.get('execution_tactic') or '')[:80]}"
                     for s in (gtm_data.get("first_100_customers_strategy") or [])[:3]
                     if isinstance(s, dict)
+                ],
+                "growth_roadmap": [
+                    f"{g.get('timeframe', '')}: {str(g.get('milestone') or '')[:70]}"[:90]
+                    for g in (gtm_data.get("growth_roadmap") or [])[:3]
+                    if isinstance(g, dict)
                 ],
                 "key_business_kpis": [
                     f"{k.get('kpi', '')}: {k.get('target', '')}"[:80]
@@ -205,6 +254,11 @@ class AdvisorService:
                     {"risk": str(r.get("risk", ""))[:80], "mitigation": str(r.get("mitigation") or "")[:90]}
                     for r in (gtm_data.get("risks_during_launch") or [])[:2]
                     if isinstance(r, dict)
+                ],
+                "success_metrics": [
+                    f"{m.get('metric', '')}: {m.get('threshold', '')}"[:80]
+                    for m in (gtm_data.get("success_metrics") or [])[:3]
+                    if isinstance(m, dict)
                 ],
             }
 

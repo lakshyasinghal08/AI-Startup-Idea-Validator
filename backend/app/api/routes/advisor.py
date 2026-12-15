@@ -9,11 +9,12 @@ Purpose:
 
 from typing import Any
 
+from fastapi import APIRouter, HTTPException, status
+
 from app.core.logging import logger
 from app.schemas.idea_schema import AdvisorChatRequest, ConversationalAdvisorOutput
 from app.services.advisor_service import AdvisorSessionNotFoundError, advisor_service
 from app.services.llm_service import LLMConfigurationError
-from fastapi import APIRouter, HTTPException, status
 
 router = APIRouter(prefix="/advisor", tags=["Conversational Advisor"])
 

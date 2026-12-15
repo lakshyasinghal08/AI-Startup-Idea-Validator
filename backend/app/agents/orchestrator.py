@@ -244,8 +244,9 @@ class ValidationOrchestrator:
         user_overrides: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """
-        Execute the full Milestone 2 sequential multi-agent pipeline:
+        Execute the sequential multi-agent validation pipeline:
             Idea Agent -> Search Agent -> Market Agent -> Competitor Agent
+            -> SWOT Agent -> MVP Recommendation -> Go-To-Market -> Extensible Stages
         """
         cleaned_idea = (raw_idea or "").strip()
         if not cleaned_idea:

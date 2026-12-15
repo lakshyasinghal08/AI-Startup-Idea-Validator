@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to the **AI-Based Startup Idea Validator with Market Analysis Assistance** are documented in this file.
+
+## [1.0.0] - 2026-12-13 (Release v1.0)
+
+### Added
+- **Multi-Agent Orchestrator & Shared Context (`ValidationOrchestrator`, `PipelineContext`)**: Sequential execution across Idea Extraction, Live Tavily Search, Market Sizing, Competitor Analysis, SWOT & Risk Analysis, MVP Feature Recommendation, and Go-To-Market Strategy (`POST /api/v1/idea/validate`).
+- **SWOT & Risk Analysis Agent (`SWOTAgent`)**: Evidence-grounded 4-quadrant matrix plus categorized business, technical, market, and regulatory risks with mitigations.
+- **MVP Feature Recommendation Agent (`MVPRecommendationAgent`) + UI (`MVPSection.jsx`)**: MoSCoW feature prioritization, development phases, pragmatic tech stack, timeline, and pilot validation metrics.
+- **Go-To-Market Strategy Agent (`GoToMarketStrategyAgent`) + UI (`GoToMarketSection.jsx`)**: 16-section early-stage launch playbook covering ICP, beachhead wedge, pricing tiers, acquisition channels, launch plan, and First 100 Customers roadmap.
+- **Conversational Advisor (`AdvisorService`, `AdvisorAgent`, `/api/v1/advisor/*`, `AdvisorPanel.jsx`)**: Interactive multi-turn follow-up Q&A grounded strictly in cached `PipelineContext` without re-running Tavily or upstream agents, including session history inspection/clearing (`GET`/`DELETE /api/v1/advisor/session/{session_id}`) and client `report_context` fallback.
+- **Executive Dashboard & Export Suite**: Interactive dashboard cards, sticky section navigation (`ReportNavigation.jsx`), 8-stage pipeline banner (`PipelineProgressBanner.jsx`), dark/light Advisor styling parity, and full Copy, Markdown, Print, and Print-to-PDF exports (`exportReport.js`).
+
+### Fixed (Mentor Review & RC1 Hardening)
+- **Cached Report Lookup on `GET /api/v1/idea/{idea_id}`**: Populated a bounded in-memory report cache (`OrderedDict`, max 200 reports) so retrieving a freshly validated report ID returns the actual generated dossier instead of a static placeholder, while retaining sample ID compatibility.
+- **Token Budget & JSON Truncation Resilience**: Bounded upstream context payloads across `helpers.py`, `competitor_agent.py`, `gtm_agent.py`, `advisor_service.py`, and `GTM_STRATEGY_PROMPT` to stay within Groq `8,000 TPM` caps, and added stack-aware `_close_truncated_json` recovery in `LLMService`.
+- **Client Timeout Safety**: Increased Axios request timeout in `frontend/src/api/client.js` from `120s` to `180s` to accommodate full 7-stage live orchestration pipelines.
+- **Print/PDF Chat History Clipping**: Added `.print-expand` under `@media print` in `frontend/src/styles/index.css` so full Advisor transcripts print cleanly without `460px` scroll truncation.
+- **Schema & Code Hygiene**: Exposed `advisor_context` on `IdeaValidationResponse`, removed unused `genai_types` import in `llm_service.py`, eliminated redundant `sys.path` boilerplate in `backend/app/`, synced `QuickSummaryGrid` time-to-market with MVP timelines, and resolved trailing whitespace/EOF newline lint issues.
+
+### Verification
+- `pytest -v`: 73 passed, 0 failed across unit, orchestrator, schema, and route integration suites.
+- `ruff check backend` and `pyright backend`: 0 errors.
+- `npm --prefix frontend run build`: Clean Vite production bundle build.
+- Cross-industry live E2E verification (`EdTech`, `AgriTech`, `HealthTech`, `Logistics/CleanTech`) and Render/Vercel live health & CORS checks verified.

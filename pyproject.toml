@@ -6,6 +6,9 @@ venv = ".venv"
 reportMissingImports = "none"
 reportAttributeAccessIssue = "none"
 
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
 [tool.pylance]
 extraPaths = ["backend"]
 

@@ -4,6 +4,8 @@ import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
+
 from app.agents.advisor_agent import AdvisorAgent
 from app.agents.orchestrator import PipelineContext
 from app.main import app
@@ -20,7 +22,6 @@ from app.schemas.idea_schema import (
 )
 from app.services.advisor_service import AdvisorService, AdvisorSessionNotFoundError
 from app.services.llm_service import LLMConfigurationError
-from fastapi.testclient import TestClient
 
 SAMPLE_PIPELINE_CONTEXT = PipelineContext(
     original_idea="I want to build an AI platform that helps students prepare for interviews.",
@@ -415,3 +416,81 @@ def test_advisor_chat_endpoint_error_responses():
         json={"session_id": "missing_session_999", "message": "   "},
     )
     assert res_422.status_code == 422
+
+
+def test_advisor_rehydration_preserves_full_mvp_gtm_search_and_dict_answers():
+    mock_llm = MagicMock()
+    mock_llm.generate_structured_json_sync.return_value = {
+        "answer": {"summary": "Prioritize Interactive AI Mock Runner in Phase 1."},
+        "referenced_sections": ["MVP Recommendations", "Go-To-Market Strategy"],
+        "actionable_next_steps": [{"step": "Launch Beta in Weeks 3-4."}],
+        "follow_up_questions": [{"question": "What is our Months 4-6 milestone?"}],
+    }
+    service = AdvisorService(agent=AdvisorAgent(service=mock_llm))
+
+    report_snapshot = {
+        "id": "idea_rehydrate_rich",
+        "title": "InterviewPrep AI",
+        "industry": "EdTech & Career Tech",
+        "risks": ["Incumbent bundling"],
+        "advisor_context": {
+            "startup_idea": {"startup_name": "InterviewPrep AI", "original_idea": "AI mock interviews for students"},
+            "search_results": [{"title": "Interviewing.io", "url": "https://interviewing.io", "snippet": "$225/session"}],
+        },
+        "mvp_recommendations": {
+            "core_value_proposition": "Instant mock interview feedback.",
+            "must_have_features": [
+                {"name": "Feature 1", "implementation_effort": "Low", "description": "d1", "reasoning": "r1"},
+                {"name": "Feature 2", "implementation_effort": "Low", "description": "d2", "reasoning": "r2"},
+                {"name": "Feature 3", "implementation_effort": "Medium", "description": "d3", "reasoning": "r3"},
+                {"name": "Feature 4", "implementation_effort": "Medium", "description": "d4", "reasoning": "r4"},
+                {"name": "Feature 5", "implementation_effort": "Medium", "description": "d5", "reasoning": "r5"},
+            ],
+            "recommended_development_priority": [{"phase": "Phase 1", "focus": "Core mock runner"}],
+            "success_criteria": [{"criterion": "50 weekly active students"}],
+        },
+        "gtm_strategy": {
+            "executive_gtm_summary": {"statement": "Start in campus CS clubs."},
+            "customer_segments": [{"segment": "CS Seniors", "priority": "Primary"}],
+            "marketing_strategy": [{"pillar": "Campus Workshops", "description": "Weekly mock sessions"}],
+            "sales_strategy": [{"pillar": "Self-Serve Freemium", "description": "Upgrade after 2 mocks"}],
+            "launch_plan": [{"phase": "Private Beta (Weeks 3-4)", "objectives": ["Onboard 50 seniors"]}],
+            "growth_roadmap": [{"timeframe": "Months 4-6", "milestone": "3 university pilots"}],
+            "success_metrics": [{"metric": "Trial-to-Pro", "threshold": ">= 8%"}],
+        },
+    }
+
+    reply = service.chat("idea_rehydrate_rich", "What should I build first?", report_context=report_snapshot)
+    assert reply.answer == "Prioritize Interactive AI Mock Runner in Phase 1."
+    assert reply.actionable_next_steps == ["Launch Beta in Weeks 3-4."]
+    assert reply.follow_up_questions == ["What is our Months 4-6 milestone?"]
+
+    prompt_sent = mock_llm.generate_structured_json_sync.call_args.kwargs["user_prompt"]
+    assert "Feature 5" in prompt_sent
+    assert "Core mock runner" in prompt_sent
+    assert "50 weekly active students" in prompt_sent
+    assert "Private Beta (Weeks 3-4)" in prompt_sent
+    assert "3 university pilots" in prompt_sent
+    assert "Interviewing.io" in prompt_sent
+    assert "AI mock interviews for students" in prompt_sent
+
+    # GET /api/v1/idea/{id} must also hydrate a usable advisor session
+    client = TestClient(app)
+    get_res = client.get("/api/v1/idea/idea_lookup_smoke")
+    assert get_res.status_code == 200
+    assert isinstance(get_res.json()["data"]["advisor_context"], dict)
+    with patch(
+        "app.services.advisor_service.advisor_service.advisor_agent.llm_service.generate_structured_json_sync",
+        return_value={
+            "answer": "Grounded answer from retrieved report.",
+            "referenced_sections": ["Market Analysis"],
+            "actionable_next_steps": ["Validate pricing"],
+            "follow_up_questions": ["What next?"],
+        },
+    ):
+        chat_after_get = client.post(
+            "/api/v1/advisor/chat",
+            json={"session_id": "idea_lookup_smoke", "message": "What is my TAM?"},
+        )
+        assert chat_after_get.status_code == 200
+        assert "Grounded answer" in chat_after_get.json()["answer"]

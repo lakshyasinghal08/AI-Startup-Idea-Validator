@@ -8,17 +8,16 @@ import asyncio
 import os
 import sys
 
-# Ensure backend directory is in sys.path regardless of invocation working directory
-_current_dir = os.path.dirname(os.path.abspath(__file__))
-_backend_dir = os.path.abspath(os.path.join(_current_dir, "../.."))
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
-
-from app.services.llm_service import LLMService
-
 
 async def main() -> None:
     """Execute manual completion and structured JSON checks against the configured provider."""
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    backend_dir = os.path.abspath(os.path.join(current_dir, "../.."))
+    if backend_dir not in sys.path:
+        sys.path.insert(0, backend_dir)
+
+    from app.services.llm_service import LLMService
+
     llm = LLMService()
 
     # Test normal text generation

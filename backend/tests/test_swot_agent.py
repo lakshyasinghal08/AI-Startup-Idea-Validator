@@ -4,6 +4,7 @@ import json
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.agents.report_agent import ReportAgent
 from app.agents.swot_agent import SWOTAgent
 from app.prompt import SWOT_RISK_ANALYSIS_PROMPT

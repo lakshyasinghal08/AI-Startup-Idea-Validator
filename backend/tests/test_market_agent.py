@@ -5,6 +5,7 @@ Unit tests for MarketAgent (Market Opportunity & Customer Segmentation).
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.agents.market_agent import MarketAgent
 
 SAMPLE_IDEA = {
@@ -135,3 +136,32 @@ def test_market_agent_propagates_llm_service_error():
 
     with pytest.raises(RuntimeError, match="API key missing"):
         agent.execute(SAMPLE_IDEA, SAMPLE_SNIPPETS)
+
+
+def test_market_agent_handles_malformed_scores_and_dict_indicators():
+    mock_llm = MagicMock()
+    mock_llm.generate_structured_json_sync.return_value = {
+        "industry": "EdTech",
+        "market_size": "$8.5B Global EdTech Market",
+        "cagr": "15.8% CAGR",
+        "demand_indicators": [
+            {"indicator": "Strong campus placement tool adoption"},
+            "Rising student demand for AI mock interviews",
+        ],
+        "market_demand_score": "87.5%",
+    }
+
+    agent = MarketAgent(service=mock_llm)
+    result = agent.execute(SAMPLE_IDEA, SAMPLE_SNIPPETS)
+
+    assert result["market_demand_score"] == 87.5
+    assert "Strong campus placement tool adoption" in result["demand_drivers"]
+    assert "Rising student demand for AI mock interviews" in result["demand_indicators"]
+
+    mock_llm.generate_structured_json_sync.return_value = {
+        "industry": "EdTech",
+        "tam": "$8.5B",
+        "market_demand_score": None,
+    }
+    fallback_result = agent.execute(SAMPLE_IDEA, SAMPLE_SNIPPETS)
+    assert fallback_result["market_demand_score"] == 82.0

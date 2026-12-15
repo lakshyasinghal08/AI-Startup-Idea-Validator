@@ -132,36 +132,26 @@ User (Browser)
      ▼
 Frontend (React 19 + Vite on Vercel)
      │
-     │ 2. Sends POST /api/v1/idea/validate (Axios, 120s timeout)
+     │ 2. Sends POST /api/v1/idea/validate (Axios, 180s timeout)
      ▼
-Backend Gateway (FastAPI on Render)
+Backend Gateway (FastAPI on Render) — ValidationOrchestrator + PipelineContext
      │
-     │ 3. Validates Pydantic schema & checks API keys
-     ├──────────────────────────┐
-     ▼                          ▼
-Idea Agent                 Search Agent
-     │                          │
-     │ 4. Groq LLM Inference    │ 5. Tavily Search API
-     │    (openai/gpt-oss-120b) │    (3 parallel queries)
-     ▼                          ▼
-Structured Idea JSON       15 Live Web Snippets
-     │                          │
-     └──────────┬───────────────┘
-                ▼
-          Market Agent ────► Groq LLM (TAM, SAM, SOM, CAGR, Trends)
-                │
-                ▼
-        Competitor Agent ──► Groq LLM (Real Companies, Gaps, Pricing, Moats)
-                │
-                ▼
-           SWOT Agent ─────► Strategic 4-Quadrant Matrix
-                │
-                ▼
-          Report Agent ────► 16-Section Consulting Dossier + Scores
-                │
-                │ 6. Returns structured JSON envelope (HTTP 200)
-                ▼
-Frontend Displays McKinsey/BCG-Grade Validation Report
+     ├──► 1. Idea Agent        ──► Groq LLM extracts structured business attributes
+     ├──► 2. Search Agent      ──► Tavily Search API (3 parallel queries, deduplicated)
+     ├──► 3. Market Agent      ──► Groq LLM (TAM, SAM, SOM, CAGR, Trends)
+     ├──► 4. Competitor Agent  ──► Groq LLM (Real Companies, Gaps, Pricing, Moats)
+     ├──► 5. SWOT Agent        ──► Evidence-grounded 4-Quadrant Matrix & Risks
+     ├──► 6. MVP Agent         ──► MoSCoW Features, Tech Stack & Pilot Metrics
+     ├──► 7. Go-To-Market      ──► 16-Section Early-Stage Launch Playbook
+     └──►    Report Agent      ──► Compiled Consulting Dossier + AdvisorService Cache
+     │
+     │ 3. Returns structured JSON envelope (HTTP 200)
+     ▼
+Frontend Displays Interactive Validation Dashboard + Export Suite + Advisor Chat
+     │
+     │ 4. Founder asks follow-up question via POST /api/v1/advisor/chat
+     ▼
+Conversational Advisor (AdvisorService + AdvisorAgent) ──► Cached PipelineContext Only
 ```
 
 ---
@@ -340,11 +330,15 @@ AI-Startup-Idea-Validator/
 ├── frontend/
 │   ├── src/
 │   │   ├── api/
-│   │   │   ├── client.js          # Normalized Axios client with 120s timeout
-│   │   │   └── ideaApi.js         # API integration client methods
-│   │   ├── components/common/     # Button, Card, Header, Footer
+│   │   │   ├── client.js          # Normalized Axios client with 180s timeout
+│   │   │   └── ideaApi.js         # API integration client methods (validate + advisor chat)
+│   │   ├── components/
+│   │   │   ├── common/            # Button, Card, Header, Footer
+│   │   │   └── validator/         # ReportView, MVPSection, GoToMarketSection, AdvisorPanel, etc.
 │   │   ├── context/
 │   │   │   └── AppContext.jsx     # Global UI state management
+│   │   ├── hooks/
+│   │   │   └── useIdeaValidation.js # Validation & loading state hook
 │   │   ├── layouts/
 │   │   │   └── MainLayout.jsx     # Navigation shell & footer layout
 │   │   ├── pages/
@@ -354,6 +348,9 @@ AI-Startup-Idea-Validator/
 │   │   │   └── NotFoundPage.jsx   # 404 page
 │   │   ├── styles/
 │   │   │   └── index.css          # Tailwind CSS directives
+│   │   ├── utils/
+│   │   │   ├── constants.js       # Static industry labels & config constants
+│   │   │   └── exportReport.js    # Copy, Markdown, Print & Print-to-PDF exporters
 │   │   ├── App.jsx                # Declarative React Router tree
 │   │   └── main.jsx               # React 19 entrypoint
 │   │
@@ -363,12 +360,15 @@ AI-Startup-Idea-Validator/
 │   └── vercel.json                # Vercel SPA client rewrite rules
 │
 ├── docs/
-│   ├── research-note.md           # Business frameworks & search API analysis
-│   ├── architecture.md            # Clean Architecture specification
-│   ├── agent-design.md            # Multi-agent coordination blueprint
-│   ├── data-models.md             # Pydantic domain models & schemas
-│   ├── milestone-1.md             # Milestone 1 overview
-│   └── staging-deployment.md      # Deployment setup and verification guide
+│   │   ├── research-note.md           # Business frameworks & search API analysis
+│   │   ├── architecture.md            # Clean Architecture specification
+│   │   ├── agent-design.md            # Multi-agent coordination blueprint
+│   │   ├── api-flow.md                # API endpoints & execution flow guide
+│   │   ├── data-models.md             # Pydantic domain models & schemas
+│   │   ├── milestone-1.md             # Milestone 1 overview
+│   │   ├── milestone-3-architecture.md # Milestone 3 orchestrator & advisor design
+│   │   ├── sample_validation_report.md # Cross-industry E2E validation results
+│   │   └── staging-deployment.md      # Deployment setup and verification guide
 │
 ├── render.yaml                    # Render Infrastructure as Code configuration
 ├── vercel.json                    # Root Vercel SPA routing configuration
@@ -445,11 +445,13 @@ python -m pyright backend
 npm --prefix frontend run build
 ```
 
-### Test Coverage Highlights (22 Scenarios Passed)
-- **Competitor Agent (`test_competitor_agent.py`):** Asserts real competitor parsing, dictionary-wrapped search ingestion, type checking, and LLM context passing.
-- **Market Agent (`test_market_agent.py`):** Asserts standardized quantitative TAM/SAM/SOM extraction, malformed snippet handling, missing required field validation, and error propagation.
-- **Health & API Routes (`test_health.py`):** Asserts `/health/` probes, dual route registration (`/api/v1` and root alias), single-input idea validation, report retrieval by ID, and strict HTTP 400 error responses on missing API keys.
-- **CI Automation:** Workflows in `.github/workflows/` execute the full test suite and Vite build on every pull request to `main` and `staging`.
+### Test Coverage Highlights (73 Scenarios Passed)
+- **Conversational Advisor (`test_advisor.py`):** Asserts session-scoped `PipelineContext` caching, multi-turn history tracking, sliding window truncation, error responses, and zero upstream agent/Tavily re-execution during chat.
+- **Orchestrator (`test_orchestrator.py`):** Asserts sequential 7-stage execution ordering, shared context propagation, critical-stage halt behavior, and graceful degradation if SWOT, MVP, or GTM fails.
+- **SWOT, MVP & GTM Agents (`test_swot_agent.py`, `test_mvp_agent.py`, `test_gtm_agent.py`):** Asserts grounded schema synthesis, missing upstream stage resilience, invalid LLM output traps, and fallback safety.
+- **Competitor, Market & Idea Agents (`test_competitor_agent.py`, `test_market_agent.py`, `test_idea_agent.py`):** Asserts attribute extraction, quantitative TAM/SAM/SOM formatting, malformed snippet handling, and Tavily evidence grounding.
+- **Health & API Routes (`test_health.py`):** Asserts `/health/` probes, dual route registration (`/api/v1` and root aliases), single-input validation, report retrieval by ID, and strict HTTP 400 error responses on missing API keys.
+- **CI Automation:** Workflows in `.github/workflows/` execute syntax verification (`compileall`), the full `pytest` suite, and Vite production build on every push and pull request to `main` and `staging`.
 
 ---
 
@@ -539,9 +541,64 @@ npm --prefix frontend run build
       "Phase 2 (Days 31-60): Ship lean MVP supporting speech analytics and 50 core coding questions.",
       "Phase 3 (Days 61-90): Secure 3 campus pilot agreements with career placement offices."
     ],
+    "mvp_recommendations": {
+      "core_value_proposition": "Real-time AI mock interviews combining coding and behavioral scoring.",
+      "estimated_mvp_timeline": "6-8 weeks across 3 sprints",
+      "must_have_features": [
+        {
+          "name": "Interactive Mock Interview Engine",
+          "description": "Timed behavioral and coding session with rubric scoring.",
+          "reasoning": "Addresses core student practice gap identified by competitors.",
+          "priority": "Must Have",
+          "implementation_effort": "Medium"
+        }
+      ]
+    },
+    "gtm_strategy": {
+      "executive_gtm_summary": {
+        "statement": "Launch a free tier via campus career clubs and convert active seniors to $15/mo.",
+        "reasoning": "Exploits Interviewing.io premium pricing while matching low student CAC."
+      },
+      "beachhead_market": {
+        "statement": "U.S. college seniors in CS, finance, and consulting applying to internships.",
+        "reasoning": "Acute seasonal urgency and concentrated campus distribution."
+      }
+    },
+    "advisor_context": {
+      "startup_idea": { "startup_name": "InterviewAI", "industry": "EdTech & Career Tech" },
+      "market_analysis": { "tam": "$96B+ U.S. EdTech", "cagr": "14.2% CAGR" }
+    },
     "final_conclusion": "Strategic Verdict: Highly Viable with defined execution roadmap. Prioritize university partnerships for efficient beachhead customer acquisition."
   },
   "errors": null
+}
+```
+
+### Follow-Up Conversational Advisor: `POST /api/v1/advisor/chat`
+
+```json
+// Request
+{
+  "session_id": "idea_e3f91a",
+  "message": "Which competitor is strongest?"
+}
+
+// Response (HTTP 200 OK — answers from cached PipelineContext without re-running Tavily)
+{
+  "success": true,
+  "answer": "**Interviewing.io** is your strongest technical competitor, though its premium pay-per-session pricing creates an opening for your affordable student subscription tier.",
+  "referenced_sections": ["Competitor Analysis", "SWOT Analysis", "Go-To-Market Strategy"],
+  "actionable_next_steps": [
+    "Emphasize unlimited behavioral + technical mock interviews at $15/mo in landing page messaging."
+  ],
+  "follow_up_questions": [
+    "Which MVP feature should I build first?",
+    "How do I acquire my first 100 student users?"
+  ],
+  "follow_up_prompts": [
+    "Which MVP feature should I build first?",
+    "How do I acquire my first 100 student users?"
+  ]
 }
 ```
 
@@ -562,10 +619,10 @@ Developed as part of the **Infosys Springboard Virtual Internship 7.0**. Work al
 
 ## 15. Current Limitations
 
-- **In-Memory Storage (Milestone 2):** Current validation reports are processed in-memory and returned via API responses. Reports are not yet stored in a persistent database (PostgreSQL storage planned for Milestone 5).
+- **In-Memory Session Storage (Milestone 3):** Current validation dossiers and `AdvisorService` conversation histories are cached in memory per `session_id` (FIFO-bounded) rather than stored in a persistent database (PostgreSQL storage planned for Milestone 5).
 - **Search Dependency:** Market and competitor intelligence depends directly on outbound internet connectivity to `https://api.tavily.com` and public search engine index freshness.
-- **LLM Non-Determinism:** LLM synthesis is temperature-calibrated ($0.2$) for strict analytical consistency; however, natural language phrasing may vary slightly across runs.
-- **Rate Limits:** Free-tier usage is bounded by Groq Cloud rate limits and Tavily search query quotas (1,000 requests/month).
+- **LLM Non-Determinism:** LLM synthesis is temperature-calibrated (`0.2`–`0.3`) for strict analytical consistency; however, natural language phrasing may vary slightly across runs.
+- **Rate Limits:** Free-tier Groq Cloud accounts enforce rolling 8,000 TPM and 200,000 TPD limits on `openai/gpt-oss-120b`; when exceeded during consecutive runs, `LLMService` automatically cascades through fallback Groq models (`openai/gpt-oss-20b`, `llama-3.3-70b-versatile`, etc.).
 
 ---
 
@@ -589,14 +646,14 @@ Developed as part of the **Infosys Springboard Virtual Internship 7.0**. Work al
 [ Milestone 3: Orchestrated Intelligence & Advisory ] ✅
 ├── ValidationOrchestrator & PipelineContext
 ├── LLM-backed SWOT & Risk Analysis Agent
-├── Lean MVP Feature Recommendation Agent
-├── 16-Section Go-To-Market Strategy Agent
+├── Lean MVP Feature Recommendation Agent + UI
+├── 16-Section Go-To-Market Strategy Agent + UI
+├── Copy / Markdown / Print / Print-to-PDF Report Exporters
 └── Conversational Advisor (AdvisorService + AdvisorAgent + UI Chat)
          │
          ▼
-[ Milestone 4: Reporting & Presentation ] 📅
-├── One-click PDF & DOCX consulting brief export
-├── Presentation deck generator (Slidev / Marp)
+[ Milestone 4: Presentation & Analytics ] 📅
+├── Standalone DOCX & Slidev/Marp pitch deck generator
 └── Interactive market sizing visualization charts
          │
          ▼

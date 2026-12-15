@@ -8,11 +8,13 @@ Purpose:
 """
 
 import json
+import re
 from typing import Any
 
 from app.core.logging import logger
 from app.prompt import MARKET_ANALYSIS_PROMPT
 from app.services.llm_service import LLMService, llm_service
+from app.utils.helpers import clean_unique_strings
 
 
 class MarketAgent:
@@ -23,6 +25,42 @@ class MarketAgent:
 
     def __init__(self, service: LLMService | None = None):
         self.llm_service = service or llm_service
+
+    @staticmethod
+    def _parse_demand_score(raw_score: Any, default: float = 82.0) -> float:
+        """Safely coerce LLM market_demand_score into a clamped 0-100 float."""
+        if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool):
+            return max(0.0, min(100.0, round(float(raw_score), 1)))
+        if isinstance(raw_score, str):
+            match = re.search(r"-?\d+(?:\.\d+)?", raw_score)
+            if match:
+                try:
+                    return max(0.0, min(100.0, round(float(match.group(0)), 1)))
+                except ValueError:
+                    pass
+        return default
+
+    @staticmethod
+    def _normalize_list(raw_value: Any, fallback: list[str] | None = None) -> list[str]:
+        """Coerce scalars, strings, or indicator dicts into deduplicated clean strings."""
+        if isinstance(raw_value, list):
+            normalized_items: list[str] = []
+            for item in raw_value:
+                if isinstance(item, str) and item.strip():
+                    normalized_items.append(item.strip())
+                elif isinstance(item, dict):
+                    text = (
+                        item.get("description")
+                        or item.get("indicator")
+                        or item.get("trend")
+                        or item.get("name")
+                        or item.get("summary")
+                        or ""
+                    )
+                    if isinstance(text, str) and text.strip():
+                        normalized_items.append(text.strip())
+            return clean_unique_strings(normalized_items, fallback=fallback)
+        return clean_unique_strings(raw_value, fallback=fallback)
 
     def execute(
         self,
@@ -93,7 +131,7 @@ class MarketAgent:
                 evidence.append({
                     "title": str(title),
                     "url": url_str,
-                    "content": str(content)[:1000],
+                    "content": str(content)[:800],
                     "score": snippet.get("score", 0.0),
                 })
                 if url_str not in source_urls:
@@ -121,10 +159,10 @@ class MarketAgent:
         user_prompt = f"""Analyze the market opportunity and customer segmentation for this startup using the supplied information and search evidence.
 
 STARTUP INFORMATION:
-{json.dumps(startup_context, indent=2, ensure_ascii=False)}
+{json.dumps(startup_context, separators=(",", ":"), ensure_ascii=False)}
 
 TAVILY SEARCH EVIDENCE:
-{json.dumps(evidence, indent=2, ensure_ascii=False)}
+{json.dumps(evidence, separators=(",", ":"), ensure_ascii=False)}
 
 Conduct a rigorous market analysis. Ground all trends, sizing, and customer demand strictly in the provided evidence.
 If specific sizing figures are unavailable, state 'Quantitative sizing data not available in sources' and describe qualitative scale.
@@ -155,30 +193,16 @@ If specific sizing figures are unavailable, state 'Quantitative sizing data not 
             or result.get("cagr")
             or "Growth rate not available in sources"
         )
-        customer_segments = (
-            result.get("customer_segments")
-            or result.get("target_segments")
-            or [target_users]
+        customer_segments = self._normalize_list(
+            result.get("customer_segments") or result.get("target_segments"),
+            fallback=[str(target_users)],
         )
-        if isinstance(customer_segments, str):
-            customer_segments = [customer_segments]
-
-        trends = result.get("trends") or result.get("market_trends") or []
-        if isinstance(trends, str):
-            trends = [trends]
-
-        opportunities = result.get("opportunities") or []
-        if isinstance(opportunities, str):
-            opportunities = [opportunities]
-
-        challenges = result.get("challenges") or result.get("market_risks") or []
-        if isinstance(challenges, str):
-            challenges = [challenges]
+        trends = self._normalize_list(result.get("trends") or result.get("market_trends"))
+        opportunities = self._normalize_list(result.get("opportunities"))
+        challenges = self._normalize_list(result.get("challenges") or result.get("market_risks"))
 
         target_audience = result.get("target_audience") or target_users
-        demand_indicators = result.get("demand_indicators") or []
-        if isinstance(demand_indicators, str):
-            demand_indicators = [demand_indicators]
+        demand_indicators = self._normalize_list(result.get("demand_indicators"))
 
         tam = result.get("tam") or (
             market_size.get("tam") if isinstance(market_size, dict) else market_size
@@ -208,7 +232,9 @@ If specific sizing figures are unavailable, state 'Quantitative sizing data not 
             "market_size": market_size,
             "growth_rate": growth_rate,
             "customer_segments": customer_segments,
-            "target_segments": result.get("target_segments") or customer_segments,
+            "target_segments": self._normalize_list(
+                result.get("target_segments"), fallback=customer_segments
+            ),
             "target_audience": target_audience,
             "trends": trends,
             "opportunities": opportunities,
@@ -221,7 +247,7 @@ If specific sizing figures are unavailable, state 'Quantitative sizing data not 
             "som": som,
             "cagr": cagr,
             "demand_drivers": demand_drivers_text,
-            "market_demand_score": float(result.get("market_demand_score", 82.0)),
+            "market_demand_score": self._parse_demand_score(result.get("market_demand_score"), 82.0),
         }
 
         logger.info(f"[MarketAgent] Analysis completed successfully for '{startup_name}'.")
