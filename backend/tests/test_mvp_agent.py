@@ -4,7 +4,6 @@ import logging
 from unittest.mock import MagicMock
 
 import pytest
-
 from app.agents.mvp_agent import MVPRecommendationAgent
 from app.agents.orchestrator import ValidationOrchestrator
 from app.prompt import MVP_RECOMMENDATION_PROMPT
@@ -57,7 +56,7 @@ MOCK_COMPETITORS = {
 MOCK_SWOT = {
     "strengths": ["24/7 low-cost AI feedback addresses Interviewing.io pricing gap"],
     "weaknesses": ["Lack of employer brand trust relative to established platforms"],
-    "opportunities": ["Campus career center B2B licensing across $4.5B SAM"],
+    "opportunities": ["Campus career center B2B2C licensing across $4.5B SAM"],
     "threats": ["Incumbents adding low-cost LLM feedback wrappers"],
     "technical_risks": ["LLM rubric drift across diverse student responses"],
     "business_risks": ["Seasonal student churn post-graduation"],
@@ -184,7 +183,6 @@ def test_mvp_agent_returns_strongly_typed_deduplicated_output(caplog):
     assert "Interviewing.io" in call_kwargs["user_prompt"]
     assert "campus career center" in call_kwargs["user_prompt"].lower()
 
-    # Cross-bucket duplicate feature must be deduplicated cleanly
     assert len(result.must_have_features) == 2
     assert len(result.should_have_features) == 1
     assert all(isinstance(item, MVPFeatureItem) and item.reasoning for item in result.must_have_features)
@@ -277,7 +275,6 @@ def test_mvp_agent_llm_failure_propagates_and_orchestrator_falls_back_gracefully
     with pytest.raises(LLMConfigurationError):
         failing_agent.execute(MOCK_IDEA)
 
-    # Integration with ValidationOrchestrator: transient failure logs warning & preserves pipeline
     mock_idea = MagicMock()
     mock_search = MagicMock()
     mock_market = MagicMock()
@@ -350,3 +347,36 @@ def test_mvp_agent_normalizes_effort_sorts_buckets_and_caps_must_have_scope():
     }
     with pytest.raises(ValueError, match="Must Have"):
         agent.execute(MOCK_IDEA)
+
+
+def test_mvp_agent_preserves_relative_order_on_effort_ties_and_tags_demoted_reasoning():
+    mock_llm = MagicMock()
+    mock_llm.generate_structured_json_sync.return_value = {
+        "core_value_proposition": "Lean interview MVP.",
+        "must_have_features": [
+            {"name": "Alpha Tie", "implementation_effort": "MEDIUM"},
+            {"name": "Beta Tie", "implementation_effort": "moderate"},
+            {"name": "Quick 1", "implementation_effort": "easy"},
+            {"name": "Quick 2", "implementation_effort": "low"},
+            {"name": "Quick 3", "implementation_effort": "quick"},
+            {"name": "Demoted Complex", "implementation_effort": "complex"},
+        ],
+        "should_have_features": [
+            {"name": "Existing Should", "implementation_effort": "Low"},
+        ],
+    }
+
+    agent = MVPRecommendationAgent(service=mock_llm)
+    result = agent.execute(MOCK_IDEA)
+
+    assert [f.name for f in result.must_have_features] == [
+        "Quick 1",
+        "Quick 2",
+        "Quick 3",
+        "Alpha Tie",
+        "Beta Tie",
+    ]
+    demoted = [f for f in result.should_have_features if f.name == "Demoted Complex"][0]
+    assert demoted.priority == "Should Have"
+    assert demoted.implementation_effort == "High"
+    assert "Demoted from Must Have" in demoted.reasoning
