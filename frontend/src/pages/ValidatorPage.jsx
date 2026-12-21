@@ -29,6 +29,7 @@ export const ValidatorPage = () => {
       const response = await ideaApi.validateIdea({ idea: cleaned });
       if (response && response.data) {
         setReport(response.data);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         throw new Error('Received invalid data structure from backend.');
       }

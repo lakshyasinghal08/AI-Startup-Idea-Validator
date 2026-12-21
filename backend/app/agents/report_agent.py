@@ -9,6 +9,7 @@ Purpose:
 from typing import Any
 
 from app.core.logging import logger
+from app.utils.helpers import clean_unique_strings
 
 
 class ReportAgent:
@@ -110,28 +111,38 @@ class ReportAgent:
                 ],
             }
 
-        # Market Research qualitative synthesis grounded in search results
-        if search_snippets and len(search_snippets) > 0:
-            top_snippet = search_snippets[0].get("content", "").strip()
-            market_research = (
-                f"Live web market intelligence indicates accelerating activity in {industry}. "
-                f"Ground-truth market observation: \"{top_snippet[:220]}...\" "
-                f"Target customers ({customers}) are actively demonstrating dissatisfaction with fragmented legacy "
-                "approaches and demanding integrated, automated workflows that offer quantifiable time and cost savings."
-            )
-        else:
-            market_research = (
-                f"Qualitative market analysis reveals strong structural tailwinds across the {industry} landscape. "
-                f"Both enterprise and individual buyers within {customers} are demonstrating heightened willingness "
-                "to adopt specialized, intelligent tooling over generic horizontal software to streamline complex workflows."
-            )
-
-        # Market trends
-        market_trends = [
+        # Market Research qualitative synthesis grounded in MarketAgent + search results
+        market_size_str = str((market_data or {}).get("market_size") or "").strip()
+        growth_str = str((market_data or {}).get("growth_rate") or (market_data or {}).get("cagr") or "").strip()
+        drivers_str = str((market_data or {}).get("demand_drivers") or "").strip()
+        raw_trends = clean_unique_strings((market_data or {}).get("trends"), max_items=6)
+        market_trends = raw_trends or [
             f"Rapid digitization and workflow automation migration across the {industry} vertical.",
             "Strong customer preference for outcome-oriented tools over complex feature-heavy suites.",
             "Demand for transparent benchmarking, real-time analytics, and quantifiable ROI metrics.",
         ]
+
+        if search_snippets and len(search_snippets) > 0:
+            raw_snippet = " ".join(str(search_snippets[0].get("content", "")).split())
+            snippet_excerpt = (
+                raw_snippet[:220].rsplit(" ", 1)[0].rstrip(".,;:") + "..."
+                if len(raw_snippet) > 220
+                else raw_snippet
+            )
+            parts = [f"Live web market intelligence highlights active demand across {industry}."]
+            if market_size_str or growth_str:
+                scale_bits = [b for b in (market_size_str, growth_str) if b]
+                parts.append(f"Observed market trajectory: {' | '.join(scale_bits)}.")
+            if drivers_str:
+                parts.append(f"Key demand drivers: {drivers_str}.")
+            if snippet_excerpt:
+                parts.append(f'Primary source signal: "{snippet_excerpt}"')
+            market_research = " ".join(parts)
+        else:
+            market_research = (
+                f"Qualitative market analysis indicates structural tailwinds across the {industry} landscape "
+                f"for {customers}, favoring specialized, outcome-oriented solutions over manual workflows."
+            )
 
         # Opportunities & Risks (sourced from SWOTAgent & MarketAgent when available)
         raw_opportunities = (
@@ -178,10 +189,37 @@ class ReportAgent:
 
         recommendations = rec_list[:4]
 
-        # Scores
-        feasibility = 85.0
-        market_demand = float(market_data.get("market_demand_score", 82.0)) if market_data else 82.0
-        uniqueness = 81.0
+        # Dynamic, evidence-grounded scores (preserving explicit idea_evaluation scores when supplied)
+        raw_demand = (market_data or {}).get("market_demand_score", 82.0)
+        try:
+            market_demand = max(0.0, min(100.0, round(float(raw_demand), 1)))
+        except (TypeError, ValueError):
+            market_demand = 82.0
+
+        explicit_feasibility = extracted_idea.get("feasibility_score")
+        if isinstance(explicit_feasibility, (int, float)) and not isinstance(explicit_feasibility, bool):
+            feasibility = max(0.0, min(100.0, round(float(explicit_feasibility), 1)))
+        else:
+            tech_risks_count = len((swot_data or {}).get("technical_risks") or []) if isinstance(swot_data, dict) else 0
+            strengths_count = len(s_data.get("strengths") or [])
+            weaknesses_count = len(s_data.get("weaknesses") or [])
+            feasibility = max(
+                65.0,
+                min(94.0, round(82.0 + min(strengths_count, 4) * 1.5 - min(weaknesses_count, 4) * 0.8 - tech_risks_count * 1.0, 1)),
+            )
+
+        explicit_uniqueness = extracted_idea.get("uniqueness_score")
+        if isinstance(explicit_uniqueness, (int, float)) and not isinstance(explicit_uniqueness, bool):
+            uniqueness = max(0.0, min(100.0, round(float(explicit_uniqueness), 1)))
+        else:
+            moat_count = len(moats)
+            comp_count = len(raw_competitors)
+            has_gap = bool((competitor_data or {}).get("market_gap") or (competitor_data or {}).get("market_gaps"))
+            uniqueness = max(
+                62.0,
+                min(95.0, round(78.0 + min(moat_count, 3) * 2.0 + (3.0 if has_gap else 0.0) - max(0, comp_count - 2) * 1.5, 1)),
+            )
+
         overall_score = round(feasibility * 0.35 + market_demand * 0.35 + uniqueness * 0.30, 1)
 
         # Build Market Analysis (Qualitative & Sizing)
@@ -238,22 +276,44 @@ class ReportAgent:
         risks_list = competitor_data.get("risks") if competitor_data else None
         first_risk = risks_list[0] if isinstance(risks_list, list) and len(risks_list) > 0 else None
 
+        raw_gap = (competitor_data or {}).get("market_gap")
+        if not raw_gap and isinstance((competitor_data or {}).get("market_gaps"), list):
+            gaps = (competitor_data or {}).get("market_gaps") or []
+            raw_gap = gaps[0] if gaps else ""
+        if isinstance(raw_gap, dict):
+            market_gap_text = str(
+                raw_gap.get("gap")
+                or raw_gap.get("opportunity")
+                or raw_gap.get("unmet_customer_need")
+                or ""
+            ).strip()
+        else:
+            market_gap_text = str(raw_gap or "").strip()
+
+        raw_indirect = (
+            competitor_data.get("indirect_competitors")
+            if competitor_data and competitor_data.get("indirect_competitors")
+            else [
+                "In-house spreadsheets and informal manual workflows",
+                "Generic horizontal AI platforms without domain customization",
+            ]
+        )
+        normalized_indirect: list[str] = []
+        for entry in raw_indirect if isinstance(raw_indirect, list) else [raw_indirect]:
+            if isinstance(entry, dict) and entry.get("name"):
+                normalized_indirect.append(str(entry["name"]))
+            elif isinstance(entry, str) and entry.strip():
+                normalized_indirect.append(entry.strip())
+
         competitor_analysis_dict = {
             "direct_competitors": direct_list,
-            "indirect_competitors": (
-                competitor_data.get("indirect_competitors")
-                if competitor_data and competitor_data.get("indirect_competitors")
-                else [
-                    "In-house spreadsheets and informal manual workflows",
-                    "Generic horizontal AI platforms without domain customization",
-                ]
-            ),
+            "indirect_competitors": normalized_indirect,
             "defensive_moats": moats,
             "competitive_risk": (
                 first_risk
                 or "Moderate: Incumbents have capital reserves but iterate slowly due to legacy commitments."
             ),
-            "market_gap": (competitor_data or {}).get("market_gap", ""),
+            "market_gap": market_gap_text,
             "recommendation": (competitor_data or {}).get("recommendation", ""),
         }
 

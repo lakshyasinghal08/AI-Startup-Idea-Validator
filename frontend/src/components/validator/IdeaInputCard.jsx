@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Sparkles, ArrowRight, Loader2, X, Info } from 'lucide-react';
 import Card from '@/components/common/Card';
 import Button from '@/components/common/Button';
@@ -27,6 +27,7 @@ const MAX_CHARS = 2000;
 
 export const IdeaInputCard = React.memo(
   ({ ideaText, onChangeIdea, onSubmit, loading = false, compact = false }) => {
+    const textareaRef = useRef(null);
     const trimmedLength = ideaText.trim().length;
     const charCount = ideaText.length;
     const isTooShort = charCount > 0 && trimmedLength < MIN_CHARS;
@@ -84,6 +85,7 @@ export const IdeaInputCard = React.memo(
             </div>
 
             <textarea
+              ref={textareaRef}
               id="startupIdeaInput"
               name="idea"
               rows={compact ? 4 : 6}
@@ -124,17 +126,28 @@ export const IdeaInputCard = React.memo(
             <div className="pt-1 space-y-2">
               <p className="text-xs font-medium text-slate-500">Try a sample startup idea:</p>
               <div className="flex flex-wrap gap-2">
-                {EXAMPLE_IDEAS.map((example) => (
-                  <button
-                    key={example.label}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => onChangeIdea(example.text)}
-                    className="text-xs font-medium px-3 py-1.5 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 hover:border-blue-200 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50"
-                  >
-                    {example.label}
-                  </button>
-                ))}
+                {EXAMPLE_IDEAS.map((example) => {
+                  const isSelected = ideaText.trim() === example.text.trim();
+                  return (
+                    <button
+                      key={example.label}
+                      type="button"
+                      disabled={loading}
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        onChangeIdea(example.text);
+                        textareaRef.current?.focus();
+                      }}
+                      className={`text-xs font-medium px-3 py-1.5 rounded-full border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-50 ${
+                        isSelected
+                          ? 'bg-blue-50 text-blue-700 border-blue-300 ring-1 ring-blue-200'
+                          : 'bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border-slate-200 hover:border-blue-200'
+                      }`}
+                    >
+                      {example.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

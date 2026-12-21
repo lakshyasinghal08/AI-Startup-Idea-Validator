@@ -77,6 +77,7 @@ REQUIREMENTS:
             system_prompt=SWOT_RISK_ANALYSIS_PROMPT,
             user_prompt=user_prompt,
             temperature=0.2,
+            max_tokens=2000,
         )
 
         if not isinstance(result, dict):

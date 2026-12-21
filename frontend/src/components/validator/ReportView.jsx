@@ -14,6 +14,7 @@ import {
   FileText,
   Grid,
   Lightbulb,
+  MessageSquare,
   Printer,
   Rocket,
   ShieldAlert,
@@ -51,10 +52,11 @@ const parseMetricDisplay = (rawText) => {
   const currencyMatch = rawText.match(/(\$[\d,.]+\s?(?:[BMKTbmkt]|billion|million|trillion)?)/);
   const percentMatch = rawText.match(/([\d,.]+%\s?(?:CAGR)?)/i);
   const headline = currencyMatch ? currencyMatch[1].trim() : percentMatch ? percentMatch[1].trim() : null;
+  const trimmedDetail = rawText.trim();
 
   return {
     headline,
-    detail: rawText,
+    detail: headline && trimmedDetail === headline ? '' : trimmedDetail,
   };
 };
 
@@ -77,6 +79,16 @@ export const ReportView = ({ report, onReset }) => {
 
   const handlePrintOrPdf = () => {
     printOrSaveAsPdf(report);
+  };
+
+  const handleJumpToAdvisor = () => {
+    const el = document.getElementById('report-advisor');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    setTimeout(() => {
+      document.getElementById('advisor-chat-input')?.focus();
+    }, 350);
   };
 
   const overallScore = report.overall_validation_score || report.scores?.overall || 82.0;
@@ -169,6 +181,16 @@ export const ReportView = ({ report, onReset }) => {
             <Button variant="secondary" size="sm" onClick={handlePrintOrPdf} aria-label="Print report">
               <Printer className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Print</span>
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleJumpToAdvisor}
+              aria-label="Jump to AI Startup Advisor"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+              <span>Ask Advisor</span>
             </Button>
 
             <Button variant="primary" size="sm" onClick={onReset}>
@@ -315,9 +337,11 @@ export const ReportView = ({ report, onReset }) => {
                             {metric.info.headline}
                           </p>
                         )}
-                        <p className="text-xs sm:text-sm leading-relaxed opacity-90">
-                          {metric.info.detail}
-                        </p>
+                        {metric.info.detail && (
+                          <p className="text-xs sm:text-sm leading-relaxed opacity-90">
+                            {metric.info.detail}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -371,10 +395,24 @@ export const ReportView = ({ report, onReset }) => {
                       Unaddressed Market Gap
                     </h4>
                     <p className="text-sm text-slate-800 leading-relaxed">
-                      {report.competitor_analysis?.market_gap ||
-                        (report.competitor_analysis?.market_gaps &&
-                          report.competitor_analysis.market_gaps[0]) ||
-                        'Significant white space exists for vertical-specific automated intelligence.'}
+                      {(() => {
+                        const rawGap =
+                          report.competitor_analysis?.market_gap ||
+                          (report.competitor_analysis?.market_gaps &&
+                            report.competitor_analysis.market_gaps[0]);
+                        if (rawGap && typeof rawGap === 'object') {
+                          return (
+                            rawGap.gap ||
+                            rawGap.opportunity ||
+                            rawGap.unmet_customer_need ||
+                            'Significant white space exists for vertical-specific automated intelligence.'
+                          );
+                        }
+                        return (
+                          rawGap ||
+                          'Significant white space exists for vertical-specific automated intelligence.'
+                        );
+                      })()}
                     </p>
                   </div>
 

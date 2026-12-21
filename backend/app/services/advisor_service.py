@@ -34,7 +34,7 @@ class AdvisorSessionState:
 
     session_id: str
     advisor_context: dict[str, Any]
-    history: list[dict[str, str]] = field(default_factory=list)
+    history: list[dict[str, Any]] = field(default_factory=list)
 
 
 class AdvisorService:
@@ -332,13 +332,13 @@ class AdvisorService:
                 self._sessions.move_to_end(clean_id)
             return session
 
-    def get_history(self, session_id: str) -> list[dict[str, str]]:
+    def get_history(self, session_id: str) -> list[dict[str, Any]]:
         """Return shallow copy of recorded conversation turns for a session."""
         session = self.get_session(session_id)
         if not session:
             return []
         with self._lock:
-            return list(session.history)
+            return [dict(turn) for turn in session.history]
 
     def clear_history(self, session_id: str) -> bool:
         """Clear conversation turns for a session while preserving cached context."""
@@ -386,7 +386,10 @@ class AdvisorService:
 
             assert session is not None
             context_snapshot = dict(session.advisor_context)
-            history_snapshot = list(session.history)
+            history_snapshot = [
+                {"role": str(turn.get("role", "user")), "content": str(turn.get("content", ""))}
+                for turn in session.history
+            ]
 
         response = self.advisor_agent.execute(
             question=clean_msg,
@@ -399,7 +402,16 @@ class AdvisorService:
             active_session = self._sessions.get(clean_id)
             if active_session is not None:
                 active_session.history.append({"role": "user", "content": clean_msg})
-                active_session.history.append({"role": "assistant", "content": response.answer})
+                active_session.history.append(
+                    {
+                        "role": "assistant",
+                        "content": response.answer,
+                        "referenced_sections": list(response.referenced_sections),
+                        "actionable_next_steps": list(response.actionable_next_steps),
+                        "follow_up_questions": list(response.follow_up_questions),
+                        "follow_up_prompts": list(response.follow_up_prompts),
+                    }
+                )
                 if len(active_session.history) > self.max_history_messages:
                     active_session.history = active_session.history[-self.max_history_messages:]
 

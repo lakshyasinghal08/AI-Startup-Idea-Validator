@@ -40,8 +40,13 @@ export const ValidationLoadingState = ({ requestPhase = 'running' }) => {
         </h2>
         <p className="text-sm text-slate-600 max-w-lg mx-auto">
           Your startup idea has been sent to the FastAPI Multi-Agent Orchestrator. Real-time Tavily searches
-          and Groq LLM stages run sequentially and typically complete in 45&ndash;90 seconds.
+          and Groq LLM stages run sequentially and typically complete in 60&ndash;150 seconds.
         </p>
+        {elapsedSeconds >= 60 && !isCompleted && (
+          <p className="text-xs font-medium text-blue-700 bg-blue-50/80 border border-blue-100 rounded-lg px-3 py-1.5 w-fit mx-auto">
+            Synthesizing deep SWOT, MVP roadmap &amp; Go-To-Market playbook — almost ready...
+          </p>
+        )}
 
         {/* Honest Request Lifecycle Bar */}
         <div className="flex flex-wrap items-center justify-center gap-3 pt-1 text-xs font-medium">

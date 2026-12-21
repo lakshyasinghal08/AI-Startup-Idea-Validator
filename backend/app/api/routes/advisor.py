@@ -55,6 +55,12 @@ def advisor_chat(payload: AdvisorChatRequest) -> ConversationalAdvisorOutput:
         ) from exc
     except Exception as exc:
         logger.error("[AdvisorRoute] Unexpected advisor failure: %s", exc)
+        err_text = str(exc).lower()
+        if any(kw in err_text for kw in ("429", "rate_limit", "rate limit")):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="AI advisor is temporarily rate-limited. Please wait a few seconds and click Retry.",
+            ) from exc
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Conversational advisor could not generate a response.",

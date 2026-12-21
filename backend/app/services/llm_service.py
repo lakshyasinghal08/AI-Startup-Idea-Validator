@@ -19,6 +19,7 @@ import importlib
 import json
 import os
 import re
+import time
 import warnings
 from typing import Any, cast
 
@@ -73,6 +74,7 @@ class LLMService:
         # Determine active provider
         self.active_provider = self._resolve_provider()
         self._unreachable_providers: set[str] = set()
+        self._unavailable_groq_models: set[str] = set()
         logger.info(f"[LLMService] Initialized with active provider: '{self.active_provider}'")
 
     def _resolve_provider(self) -> str:
@@ -133,6 +135,7 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
         temperature: float = 0.3,
+        max_tokens: int = 4096,
     ) -> str:
         """Generate text using the configured LLM provider without heuristic fallback."""
         provider = self.active_provider
@@ -141,7 +144,7 @@ class LLMService:
             if provider == "groq":
                 if not self.groq_key or self.groq_key.startswith("your-"):
                     raise LLMConfigurationError("Groq API key is missing or invalid.")
-                result = self._call_groq(system_prompt, user_prompt, temperature)
+                result = self._call_groq(system_prompt, user_prompt, temperature, max_tokens=max_tokens)
 
             elif provider == "gemini":
                 if not self.gemini_key or self.gemini_key.startswith("your-"):
@@ -188,6 +191,7 @@ class LLMService:
         system_prompt: str,
         user_prompt: str,
         temperature: float = 0.2,
+        max_tokens: int = 4096,
     ) -> dict[str, Any]:
         """
         Generates structured JSON using the configured LLM provider.
@@ -206,6 +210,7 @@ class LLMService:
             combined_system,
             user_prompt,
             temperature=temperature,
+            max_tokens=max_tokens,
         )
 
         try:
@@ -247,12 +252,27 @@ class LLMService:
     # LOW-LEVEL CALL HANDLERS
     # =========================================================================
 
-    def _call_groq(self, system_prompt: str, user_prompt: str, temperature: float) -> str:
+    @staticmethod
+    def _extract_retry_delay(error_text: str) -> float | None:
+        """Parse Groq rate-limit retry delay (e.g. 'Please try again in 5.2s')."""
+        match = re.search(r"try again in\s+(\d+(?:\.\d+)?)\s*s", error_text, flags=re.IGNORECASE)
+        if match:
+            try:
+                return float(match.group(1))
+            except ValueError:
+                return None
+        return None
+
+    def _call_groq(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float,
+        max_tokens: int = 4096,
+    ) -> str:
         """
-        Calls Groq API via official SDK or REST with model fallback cascade.
-        Prioritizes the configured model (settings.GROQ_MODEL or 'llama-3.1-8b-instant'),
-        automatically cascading to high-availability alternative Groq models if 404 (model_not_found)
-        or rate limits occur.
+        Calls Groq API via official SDK or REST with model fallback cascade
+        and rate-limit retry-after recovery.
         """
         primary_model = (
             getattr(settings, "GROQ_MODEL", None) or os.getenv("GROQ_MODEL", "")
@@ -266,22 +286,26 @@ class LLMService:
             "llama-3.3-70b-versatile",
             "llama-3.1-8b-instant",
         ]
-        # Deduplicate while preserving order
+        # Deduplicate while preserving order, skipping models already confirmed unavailable
         models_to_try: list[str] = []
         for m in candidate_models:
-            if m and m not in models_to_try:
+            if m and m not in models_to_try and m not in self._unavailable_groq_models:
                 models_to_try.append(m)
+        if not models_to_try:
+            models_to_try = [primary_model]
 
         last_error: Exception | None = None
+        rate_limited_models: list[str] = []
+        min_retry_delay: float | None = None
 
-        for model in models_to_try:
-            # 1. Try via official Groq SDK
+        def _invoke_model(model: str) -> tuple[str | None, str | None]:
+            nonlocal last_error, min_retry_delay
             if HAS_GROQ and Groq is not None:
                 try:
                     client = Groq(
                         api_key=self.groq_key,
-                        timeout=httpx.Timeout(20.0, connect=5.0),
-                        max_retries=1,
+                        timeout=httpx.Timeout(30.0, connect=5.0),
+                        max_retries=0,
                     )
                     response = client.chat.completions.create(
                         model=model,
@@ -290,23 +314,30 @@ class LLMService:
                             {"role": "user", "content": user_prompt},
                         ],
                         temperature=temperature,
-                        max_tokens=4096,
+                        max_tokens=max_tokens,
                     )
                     content = response.choices[0].message.content or ""
                     if content.strip():
                         logger.info("[LLMService] Groq inference successful with model '%s'", model)
-                        return content
+                        return content, None
                 except Exception as exc:  # noqa: BLE001
-                    err_msg = str(exc).lower()
+                    err_str = str(exc)
+                    err_msg = err_str.lower()
                     last_error = exc
+                    if any(kw in err_msg for kw in ["429", "rate_limit_exceeded", "rate limit"]):
+                        delay = self._extract_retry_delay(err_str)
+                        if delay is not None:
+                            min_retry_delay = delay if min_retry_delay is None else min(min_retry_delay, delay)
+                        logger.warning("[LLMService] Groq model '%s' rate-limited (429); cascading.", model)
+                        return None, "rate_limited"
                     if any(kw in err_msg for kw in ["model_not_found", "does not exist", "404", "decommissioned", "not supported"]):
-                        logger.warning("[LLMService] Groq model '%s' not available or decommissioned. Trying fallback.", model)
-                        continue
+                        self._unavailable_groq_models.add(model)
+                        logger.warning("[LLMService] Groq model '%s' unavailable; skipping.", model)
+                        return None, "not_found"
                     logger.warning("[LLMService] Groq SDK call failed for '%s': %s. Trying REST fallback.", model, exc)
 
-            # 2. Direct REST API fallback
             try:
-                with httpx.Client(timeout=httpx.Timeout(20.0, connect=5.0)) as http_client:
+                with httpx.Client(timeout=httpx.Timeout(30.0, connect=5.0)) as http_client:
                     resp = http_client.post(
                         "https://api.groq.com/openai/v1/chat/completions",
                         headers={"Authorization": f"Bearer {self.groq_key}"},
@@ -317,7 +348,7 @@ class LLMService:
                                 {"role": "user", "content": user_prompt},
                             ],
                             "temperature": temperature,
-                            "max_tokens": 4096,
+                            "max_tokens": max_tokens,
                         },
                     )
                     if resp.status_code == 200:
@@ -325,19 +356,55 @@ class LLMService:
                         content = data["choices"][0]["message"]["content"]
                         if content and content.strip():
                             logger.info("[LLMService] Groq REST inference successful with model '%s'", model)
-                            return content
+                            return content, None
 
                     err_text = resp.text
                     last_error = RuntimeError(f"Groq REST error {resp.status_code}: {err_text}")
-                    if resp.status_code in (400, 404) or any(kw in err_text.lower() for kw in ["model_not_found", "does not exist", "decommissioned", "not supported"]):
-                        logger.warning("[LLMService] Groq model '%s' returned %s. Trying fallback.", model, resp.status_code)
-                        continue
                     if resp.status_code == 429:
+                        delay = self._extract_retry_delay(err_text)
+                        if delay is not None:
+                            min_retry_delay = delay if min_retry_delay is None else min(min_retry_delay, delay)
                         logger.warning("[LLMService] Groq model '%s' rate-limited (429). Trying fallback.", model)
-                        continue
+                        return None, "rate_limited"
+                    if resp.status_code in (400, 404) or any(kw in err_text.lower() for kw in ["model_not_found", "does not exist", "decommissioned", "not supported"]):
+                        self._unavailable_groq_models.add(model)
+                        logger.warning("[LLMService] Groq model '%s' returned %s. Trying fallback.", model, resp.status_code)
+                        return None, "not_found"
             except Exception as exc:  # noqa: BLE001
                 last_error = exc
                 logger.warning("[LLMService] Groq REST call failed for '%s': %s", model, exc)
+            return None, "error"
+
+        for model in models_to_try:
+            content, status_tag = _invoke_model(model)
+            if content is not None:
+                return content
+            if status_tag == "rate_limited":
+                rate_limited_models.append(model)
+
+        total_waited = 0.0
+        for attempt in range(2):
+            if not rate_limited_models or total_waited >= 22.0:
+                break
+            wait_seconds = min((min_retry_delay or 4.0) + 0.6, 22.0 - total_waited, 14.0)
+            if wait_seconds <= 0:
+                break
+            total_waited += wait_seconds
+            logger.info(
+                "[LLMService] All active Groq models rate-limited; backing off %.1fs (retry pass %d/2).",
+                wait_seconds,
+                attempt + 1,
+            )
+            time.sleep(wait_seconds)
+            min_retry_delay = None
+            next_rate_limited: list[str] = []
+            for model in rate_limited_models:
+                content, status_tag = _invoke_model(model)
+                if content is not None:
+                    return content
+                if status_tag == "rate_limited":
+                    next_rate_limited.append(model)
+            rate_limited_models = next_rate_limited
 
         raise RuntimeError(f"Groq API error across candidate models {models_to_try}: {last_error}")
 
@@ -466,7 +533,7 @@ class LLMService:
         system_prompt = IDEA_ANALYSIS_PROMPT
         user_prompt = f"Analyze the following startup idea description:\n\n{raw_idea}"
 
-        parsed = self.generate_structured_json_sync(system_prompt, user_prompt, temperature=0.2)
+        parsed = self.generate_structured_json_sync(system_prompt, user_prompt, temperature=0.2, max_tokens=1000)
 
         startup_name = parsed.get("startup_name") or "Startup Venture"
         industry = parsed.get("industry") or "Technology & Services"

@@ -164,6 +164,7 @@ def test_advisor_agent_answers_using_cached_context_and_logs(caplog):
 
     call_kwargs = mock_llm.generate_structured_json_sync.call_args.kwargs
     assert call_kwargs["system_prompt"] == CONVERSATIONAL_ADVISOR_PROMPT
+    assert call_kwargs["max_tokens"] == 1500
     assert "$96.7B" in call_kwargs["user_prompt"]
     assert "Interviewing.io Official Pricing" in call_kwargs["user_prompt"]
     assert "University Career Clubs" in call_kwargs["user_prompt"]
@@ -359,6 +360,10 @@ def test_advisor_chat_endpoint_uses_cached_context_and_never_reruns_upstream_age
         assert sess_res.status_code == 200
         assert sess_res.json()["exists"] is True
         assert sess_res.json()["history_count"] == 4
+        assistant_turn = sess_res.json()["history"][1]
+        assert assistant_turn["referenced_sections"] == ["Competitor Analysis", "Go-To-Market Strategy"]
+        assert assistant_turn["actionable_next_steps"] == ["Pilot with 2 campus career clubs this month."]
+        assert assistant_turn["follow_up_questions"] == ["Which MVP feature validates fastest?"]
 
         del_res = client.delete(f"/api/v1/advisor/session/{session_id}")
         assert del_res.status_code == 200

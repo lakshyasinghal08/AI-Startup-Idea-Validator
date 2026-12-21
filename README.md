@@ -132,7 +132,7 @@ User (Browser)
      ▼
 Frontend (React 19 + Vite on Vercel)
      │
-     │ 2. Sends POST /api/v1/idea/validate (Axios, 180s timeout)
+     │ 2. Sends POST /api/v1/idea/validate (Axios, 240s timeout)
      ▼
 Backend Gateway (FastAPI on Render) — ValidationOrchestrator + PipelineContext
      │
@@ -330,7 +330,7 @@ AI-Startup-Idea-Validator/
 ├── frontend/
 │   ├── src/
 │   │   ├── api/
-│   │   │   ├── client.js          # Normalized Axios client with 180s timeout
+│   │   │   ├── client.js          # Normalized Axios client with 240s timeout
 │   │   │   └── ideaApi.js         # API integration client methods (validate + advisor chat)
 │   │   ├── components/
 │   │   │   ├── common/            # Button, Card, Header, Footer
@@ -445,7 +445,7 @@ python -m pyright backend
 npm --prefix frontend run build
 ```
 
-### Test Coverage Highlights (73 Scenarios Passed)
+### Test Coverage Highlights (78 Scenarios Passed)
 - **Conversational Advisor (`test_advisor.py`):** Asserts session-scoped `PipelineContext` caching, multi-turn history tracking, sliding window truncation, error responses, and zero upstream agent/Tavily re-execution during chat.
 - **Orchestrator (`test_orchestrator.py`):** Asserts sequential 7-stage execution ordering, shared context propagation, critical-stage halt behavior, and graceful degradation if SWOT, MVP, or GTM fails.
 - **SWOT, MVP & GTM Agents (`test_swot_agent.py`, `test_mvp_agent.py`, `test_gtm_agent.py`):** Asserts grounded schema synthesis, missing upstream stage resilience, invalid LLM output traps, and fallback safety.
@@ -622,7 +622,7 @@ Developed as part of the **Infosys Springboard Virtual Internship 7.0**. Work al
 - **In-Memory Session Storage (Milestone 3):** Current validation dossiers and `AdvisorService` conversation histories are cached in memory per `session_id` (FIFO-bounded) rather than stored in a persistent database (PostgreSQL storage planned for Milestone 5).
 - **Search Dependency:** Market and competitor intelligence depends directly on outbound internet connectivity to `https://api.tavily.com` and public search engine index freshness.
 - **LLM Non-Determinism:** LLM synthesis is temperature-calibrated (`0.2`–`0.3`) for strict analytical consistency; however, natural language phrasing may vary slightly across runs.
-- **Rate Limits:** Free-tier Groq Cloud accounts enforce rolling 8,000 TPM and 200,000 TPD limits on `openai/gpt-oss-120b`; when exceeded during consecutive runs, `LLMService` automatically cascades through fallback Groq models (`openai/gpt-oss-20b`, `llama-3.3-70b-versatile`, etc.).
+- **Rate Limits:** Free-tier Groq Cloud accounts enforce rolling 8,000 TPM and 200,000 TPD limits on `openai/gpt-oss-120b`; when exceeded during consecutive runs, `LLMService` automatically cascades through active fallback Groq models (`openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) with bounded `retry-after` backoff.
 
 ---
 

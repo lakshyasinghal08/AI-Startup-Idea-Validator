@@ -456,6 +456,7 @@ REQUIREMENTS:
             system_prompt=GTM_STRATEGY_PROMPT,
             user_prompt=user_prompt,
             temperature=0.2,
+            max_tokens=2800,
         )
 
         if not isinstance(result, dict):

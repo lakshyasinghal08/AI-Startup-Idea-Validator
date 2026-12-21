@@ -4,6 +4,7 @@ import logging
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.agents.mvp_agent import MVPRecommendationAgent
 from app.agents.orchestrator import ValidationOrchestrator
 from app.prompt import MVP_RECOMMENDATION_PROMPT
@@ -376,7 +377,7 @@ def test_mvp_agent_preserves_relative_order_on_effort_ties_and_tags_demoted_reas
         "Alpha Tie",
         "Beta Tie",
     ]
-    demoted = [f for f in result.should_have_features if f.name == "Demoted Complex"][0]
+    demoted = next(f for f in result.should_have_features if f.name == "Demoted Complex")
     assert demoted.priority == "Should Have"
     assert demoted.implementation_effort == "High"
     assert "Demoted from Must Have" in demoted.reasoning
