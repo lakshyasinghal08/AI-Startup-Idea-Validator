@@ -229,12 +229,32 @@ export const generateMarkdownReport = (report) => {
 
   const market = report.market_analysis || report.market_potential || {};
   const comps = report.competitor_analysis?.direct_competitors || [];
+  const rawGap =
+    report.competitor_analysis?.market_gap ||
+    (Array.isArray(report.competitor_analysis?.market_gaps) ? report.competitor_analysis.market_gaps[0] : '');
+  const marketGapText =
+    rawGap && typeof rawGap === 'object'
+      ? rawGap.gap || rawGap.opportunity || rawGap.unmet_customer_need || 'N/A'
+      : rawGap || 'N/A';
   const swot = report.swot_analysis || report.swot || {};
   const recs = report.recommendations || [];
   const risks = report.risks || report.potential_risks || [];
   const opps = report.opportunities || report.business_opportunities || [];
   const mvpSection = formatMvpSection(report.mvp_recommendations);
   const gtmSection = formatGtmSection(report.gtm_strategy);
+  const advisorSection = report.advisor_context
+    ? [
+        '## Startup Advisor Session Context',
+        `- **Session ID:** \`${report.id || 'N/A'}\``,
+        `- **Grounded Sections Cached:** Startup Idea, Market Analysis, Competitor Analysis, SWOT Analysis${report.mvp_recommendations ? ', MVP Recommendations' : ''}${report.gtm_strategy ? ', Go-To-Market Strategy' : ''}`,
+        report.advisor_context?.competitor_analysis?.market_gap
+          ? `- **Primary Strategic Gap:** ${report.advisor_context.competitor_analysis.market_gap}`
+          : null,
+        '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : '';
 
   const compSection =
     comps.length > 0
@@ -293,7 +313,7 @@ export const generateMarkdownReport = (report) => {
     '## Competitor Analysis',
     compSection,
     '',
-    `**Market Gap:** ${report.competitor_analysis?.market_gap || 'N/A'}`,
+    `**Market Gap:** ${marketGapText}`,
     '',
     '### Defensive Moats',
     formatList(report.competitor_analysis?.defensive_moats || []),
@@ -322,6 +342,7 @@ export const generateMarkdownReport = (report) => {
     '',
     ...(mvpSection ? [mvpSection] : []),
     ...(gtmSection ? [gtmSection] : []),
+    ...(advisorSection ? [advisorSection] : []),
     '## Strategic Verdict & Final Conclusion',
     report.final_conclusion || '',
     '',

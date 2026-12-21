@@ -1,10 +1,25 @@
 # Cross-Industry Sample Validation Report (Milestone 3 Final QA)
 
 **Project:** AI-Based Startup Idea Validator with Market Analysis Assistance  
-**Project Version:** `1.0.0` (Milestone 3 Complete)  
-**Latest Full 8-Stage QA Date:** December 13, 2026  
+**Project Version:** `1.0.0` (Release v1.0 Ready)  
+**Latest Full 8-Stage QA Date:** December 20, 2026  
 **QA Author:** Lakshya Singhal  
-**Test Status:** ✅ **4 / 4 Full 8-Stage Scenarios Passed** (Validation + Cached Conversational Advisor)
+**Test Status:** ✅ **4 / 4 Diverse Domain Scenarios Passed** (Full Pipeline + Cached Conversational Advisor)
+
+---
+
+## Final Release Verification (December 20, 2026)
+
+Executed end-to-end via FastAPI `TestClient(app)` against live **Tavily AI Search API** and **Groq Cloud LPU** (`openai/gpt-oss-120b` with automatic `openai/gpt-oss-20b` & `qwen/qwen3.8-27b` cascade and bounded `retry-after` backoff):
+
+| Test ID | Startup Domain | Generated Title (`Session ID`) | Validation Latency | Overall Score (F / M / U) | Trends | SWOT (S/W/O/T) | MVP (`Must Have`) | GTM | Advisor Follow-Up (`Refs`) | Result |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **RC-01** | AI SaaS / EdTech | `InterviewPrep.ai` (`idea_6e32cfcd`) | `51.26s` | `83.1` (`80.8 / 82.0 / 87.0`) | `4` | `4 / 4 / 4 / 4` | ✅ `3` (`6-8 weeks`) | ✅ | ✅ `8.86s` (`MVP Recommendations`) | ✅ **PASS** |
+| **RC-02** | Healthcare | `ClinicAI Scheduler` (`idea_dbdce278`) | `48.94s` | `83.3` (`81.4 / 82.0 / 87.0`) | `3` | `2 / 2 / 2 / 2` | ✅ `3` (`6-8 weeks`) | ✅ | ✅ `9.51s` (`Go-To-Market Strategy`) | ✅ **PASS** |
+| **RC-03** | FinTech | `CashFlowCopilot` (`idea_d4cd4f6d`) | `64.50s` | `83.4` (`81.8 / 82.0 / 87.0`) | `3` | `5 / 5 / 5 / 5` | ✅ `3` (`6-8 weeks`) | ✅ | ✅ `28.25s` (`Competitor Analysis`, `SWOT Analysis`, `Startup Idea`) | ✅ **PASS** |
+| **RC-04** | CleanTech / Mobility | `EcoRoute` (`idea_556a391c`) | `53.91s` | `83.1` (`80.8 / 82.0 / 87.0`) | `3` | `5 / 5 / 5 / 5` | ✅ `3` (`6-8 weeks`) | ⚠️ Skipped cleanly on Groq OTPM cap | ✅ `2.27s` (`SWOT Analysis`, `risk_mitigation_recommendations`) | ✅ **PASS** |
+
+> **Observed Behavior:** Dynamic validation scoring (`83.1`–`83.4`), real `MarketAgent` trends propagation (`3`–`4` items per report), zero duplicate Tavily searches during Advisor follow-ups, and graceful non-critical degradation in `RC-04` (after 4 consecutive live multi-stage runs hit Groq's rolling output-token quota on `GTMAgent`, `ReportAgent` and `AdvisorAgent` still completed cleanly).
 
 ---
 

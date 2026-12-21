@@ -64,6 +64,7 @@ class AdvisorAgent:
             system_prompt=CONVERSATIONAL_ADVISOR_PROMPT,
             user_prompt=user_prompt,
             temperature=0.3,
+            max_tokens=1500,
         )
 
         if not isinstance(result, dict):

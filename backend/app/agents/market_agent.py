@@ -172,6 +172,7 @@ If specific sizing figures are unavailable, state 'Quantitative sizing data not 
             system_prompt=system_prompt,
             user_prompt=user_prompt,
             temperature=0.2,
+            max_tokens=2600,
         )
 
         if not isinstance(result, dict):

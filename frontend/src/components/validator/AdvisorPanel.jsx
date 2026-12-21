@@ -21,7 +21,7 @@ const renderInlineFormatting = (text) => {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-900 dark:text-white">
+        <strong key={idx} className="font-semibold text-slate-900">
           {part.slice(2, -2)}
         </strong>
       );
@@ -30,7 +30,7 @@ const renderInlineFormatting = (text) => {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 font-mono text-[12px]"
+          className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[12px]"
         >
           {part.slice(1, -1)}
         </code>
@@ -54,8 +54,8 @@ const AdvisorMarkdown = ({ content }) => {
     const Tag = listType === 'ol' ? 'ol' : 'ul';
     const listClass =
       listType === 'ol'
-        ? 'list-decimal pl-5 space-y-1 text-sm text-slate-700 dark:text-slate-300'
-        : 'list-disc pl-5 space-y-1 text-sm text-slate-700 dark:text-slate-300';
+        ? 'list-decimal pl-5 space-y-1 text-sm text-slate-700'
+        : 'list-disc pl-5 space-y-1 text-sm text-slate-700';
 
     elements.push(
       <Tag key={`${keyPrefix}-list`} className={listClass}>
@@ -81,7 +81,7 @@ const AdvisorMarkdown = ({ content }) => {
     if (headingMatch) {
       flushList(`h-${index}`);
       elements.push(
-        <h5 key={`h-${index}`} className="text-sm font-bold text-slate-900 dark:text-slate-100 pt-1 break-words">
+        <h5 key={`h-${index}`} className="text-sm font-bold text-slate-900 pt-1 break-words">
           {renderInlineFormatting(headingMatch[1])}
         </h5>
       );
@@ -106,7 +106,7 @@ const AdvisorMarkdown = ({ content }) => {
 
     flushList(`p-${index}`);
     elements.push(
-      <p key={`p-${index}`} className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed break-words">
+      <p key={`p-${index}`} className="text-sm text-slate-700 leading-relaxed break-words">
         {renderInlineFormatting(line)}
       </p>
     );
@@ -132,16 +132,37 @@ export const AdvisorPanel = ({ report }) => {
   const messagesEndRef = useRef(null);
   const scrollContainerRef = useRef(null);
 
-  const starterPrompts = useMemo(
-    () => [
-      'Which competitor is strongest?',
-      'Why did you recommend this pricing?',
-      'Which feature should I build first?',
-      'What is my biggest business risk?',
-      'How can I improve my market position?',
-    ],
-    []
-  );
+  const topCompetitorName = useMemo(() => {
+    const first = report?.competitor_analysis?.direct_competitors?.[0];
+    if (first && typeof first === 'object' && first.name) return first.name;
+    if (typeof first === 'string' && first.trim()) return first.trim();
+    return null;
+  }, [report]);
+
+  const loadedSections = useMemo(() => {
+    const sections = ['Startup Idea'];
+    if (report?.market_analysis?.tam || report?.market_research) sections.push('Market');
+    if (report?.competitor_analysis?.direct_competitors?.length > 0 || report?.competitors?.length > 0) {
+      sections.push('Competitors');
+    }
+    if (report?.swot_analysis?.strengths?.length > 0) sections.push('SWOT');
+    if (report?.mvp_recommendations?.core_value_proposition) sections.push('MVP Roadmap');
+    if (report?.gtm_strategy?.executive_gtm_summary?.statement) sections.push('Go-To-Market');
+    return sections;
+  }, [report]);
+
+  const starterPrompts = useMemo(() => {
+    const ventureName = report?.title || 'this startup';
+    return [
+      topCompetitorName
+        ? `How can ${ventureName} differentiate against ${topCompetitorName}?`
+        : 'Which competitor is strongest and how do we differentiate?',
+      'Which MVP feature should I build first?',
+      'Why did you recommend this pricing strategy?',
+      'What is our biggest launch risk and how do we mitigate it?',
+      'How should we acquire our first 100 customers?',
+    ];
+  }, [report?.title, topCompetitorName]);
 
   const activeSuggestions = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -181,6 +202,18 @@ export const AdvisorPanel = ({ report }) => {
               id: `hydrated-${idx}-${turn.role}`,
               role: turn.role === 'user' ? 'user' : 'assistant',
               content: turn.content || '',
+              referenced_sections: Array.isArray(turn.referenced_sections)
+                ? turn.referenced_sections
+                : [],
+              actionable_next_steps: Array.isArray(turn.actionable_next_steps)
+                ? turn.actionable_next_steps
+                : [],
+              follow_up_prompts:
+                Array.isArray(turn.follow_up_questions) && turn.follow_up_questions.length > 0
+                  ? turn.follow_up_questions
+                  : Array.isArray(turn.follow_up_prompts)
+                    ? turn.follow_up_prompts
+                    : [],
             }))
           );
         }
@@ -233,11 +266,12 @@ export const AdvisorPanel = ({ report }) => {
       });
 
       const payload = response?.data?.answer ? response.data : response;
-      const followUps = Array.isArray(payload?.follow_up_questions) && payload.follow_up_questions.length > 0
-        ? payload.follow_up_questions
-        : Array.isArray(payload?.follow_up_prompts)
-          ? payload.follow_up_prompts
-          : [];
+      const followUps =
+        Array.isArray(payload?.follow_up_questions) && payload.follow_up_questions.length > 0
+          ? payload.follow_up_questions
+          : Array.isArray(payload?.follow_up_prompts)
+            ? payload.follow_up_prompts
+            : [];
       const assistantMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
@@ -321,8 +355,7 @@ export const AdvisorPanel = ({ report }) => {
       title="Ask Your AI Startup Advisor"
       subtitle="Interactive strategic Q&A grounded exclusively in your cached validation dossier"
       icon={MessageSquare}
-      iconClassName="text-indigo-600 bg-indigo-50 border-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/60 dark:border-indigo-800"
-      className="dark:bg-slate-900 dark:border-slate-800"
+      iconClassName="text-indigo-600 bg-indigo-50 border-indigo-100"
       headerAction={
         <div className="flex items-center gap-2 no-print">
           {messages.length > 0 && (
@@ -331,13 +364,13 @@ export const AdvisorPanel = ({ report }) => {
               onClick={handleClearConversation}
               disabled={isLoading}
               aria-label="Clear conversation history"
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white transition disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Clear Conversation</span>
             </button>
           )}
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
             <Sparkles className="w-3 h-3" aria-hidden="true" />
             <span>Cached Context Active</span>
           </span>
@@ -351,38 +384,48 @@ export const AdvisorPanel = ({ report }) => {
           role="log"
           aria-live="polite"
           aria-label="Advisor conversation history"
-          className="print-expand min-h-[200px] max-h-[460px] overflow-y-auto rounded-xl border border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950/60 p-4 space-y-4"
+          className="print-expand min-h-[210px] max-h-[460px] overflow-y-auto rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-4"
         >
           {messages.length === 0 && !isLoading && (
-            <div className="text-center py-6 space-y-2">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            <div className="text-center py-5 space-y-3">
+              <p className="text-sm font-medium text-slate-800">
                 Ask any follow-up question about{' '}
-                <span className="font-semibold text-slate-900 dark:text-white">
+                <span className="font-semibold text-slate-900">
                   {report?.title || 'your startup report'}
                 </span>
                 .
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
-                Your Advisor answers directly from your Market, Competitor, SWOT, MVP, and Go-To-Market
-                analyses without re-running slow web searches.
+              <p className="text-xs text-slate-500 max-w-lg mx-auto">
+                Your Advisor answers directly from your cached dossier without re-running web searches.
               </p>
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                {loadedSections.map((sec) => (
+                  <span
+                    key={sec}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200"
+                  >
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                    <span>{sec}</span>
+                  </span>
+                ))}
+              </div>
             </div>
           )}
 
           {messages.map((msg) =>
             msg.role === 'user' ? (
               <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm bg-slate-900 text-white dark:bg-blue-600 px-4 py-2.5 text-sm shadow-sm break-words">
+                <div className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm bg-slate-900 text-white px-4 py-2.5 text-sm shadow-sm break-words">
                   {msg.content}
                 </div>
               </div>
             ) : (
               <div
                 key={msg.id}
-                className="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-700 rounded-2xl rounded-tl-sm p-4 shadow-sm space-y-3"
+                className="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-4 shadow-sm space-y-3"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-indigo-700">
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>AI Startup Advisor</span>
                   </div>
@@ -390,12 +433,12 @@ export const AdvisorPanel = ({ report }) => {
                     type="button"
                     onClick={() => handleCopyMessage(msg)}
                     aria-label="Copy advisor response"
-                    className="no-print inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    className="no-print inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-900 px-2 py-1 rounded-md hover:bg-slate-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                   >
                     {copiedId === msg.id ? (
                       <>
-                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        <span className="text-emerald-700 dark:text-emerald-300">Copied</span>
+                        <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                        <span className="text-emerald-700">Copied</span>
                       </>
                     ) : (
                       <>
@@ -409,18 +452,18 @@ export const AdvisorPanel = ({ report }) => {
                 <AdvisorMarkdown content={msg.content} />
 
                 {msg.actionable_next_steps?.length > 0 && (
-                  <div className="bg-emerald-50/50 border border-emerald-200/70 dark:bg-emerald-950/30 dark:border-emerald-800/70 rounded-xl p-3 space-y-1.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                  <div className="bg-emerald-50/50 border border-emerald-200/70 rounded-xl p-3 space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
                       Actionable Next Steps
                     </p>
                     <ul className="space-y-1">
                       {msg.actionable_next_steps.map((step, sIdx) => (
                         <li
                           key={sIdx}
-                          className="flex items-start gap-2 text-xs text-slate-800 dark:text-slate-200 leading-relaxed"
+                          className="flex items-start gap-2 text-xs text-slate-800 leading-relaxed"
                         >
                           <CheckCircle2
-                            className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5"
+                            className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5"
                             aria-hidden="true"
                           />
                           <span className="break-words">{step}</span>
@@ -432,11 +475,11 @@ export const AdvisorPanel = ({ report }) => {
 
                 {msg.referenced_sections?.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mr-1">Sources:</span>
+                    <span className="text-[11px] font-medium text-slate-400 mr-1">Sources:</span>
                     {msg.referenced_sections.map((sec, rIdx) => (
                       <span
                         key={rIdx}
-                        className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                        className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200"
                       >
                         {sec}
                       </span>
@@ -448,8 +491,8 @@ export const AdvisorPanel = ({ report }) => {
           )}
 
           {isLoading && (
-            <div className="flex items-center gap-2.5 bg-white border border-indigo-100 dark:bg-slate-900 dark:border-indigo-900 rounded-2xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm text-indigo-800 dark:text-indigo-200 shadow-sm w-fit">
-              <Loader2 className="w-4 h-4 animate-spin text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 bg-white border border-indigo-100 rounded-2xl rounded-tl-sm px-4 py-3 text-xs sm:text-sm text-indigo-800 shadow-sm w-fit">
+              <Loader2 className="w-4 h-4 animate-spin text-indigo-600" aria-hidden="true" />
               <span>Advisor is analyzing your cached validation report...</span>
             </div>
           )}
@@ -460,7 +503,7 @@ export const AdvisorPanel = ({ report }) => {
         {/* Suggested Follow-Up Prompts */}
         {activeSuggestions.length > 0 && (
           <div className="space-y-1.5 no-print">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Suggested Questions
             </p>
             <div className="flex flex-wrap gap-2">
@@ -470,7 +513,7 @@ export const AdvisorPanel = ({ report }) => {
                   type="button"
                   disabled={isLoading}
                   onClick={() => sendQuestion(promptText)}
-                  className="text-left text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-800 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-200 transition disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  className="text-left text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-800 transition disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                 >
                   {promptText}
                 </button>
@@ -482,7 +525,7 @@ export const AdvisorPanel = ({ report }) => {
         {error && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 dark:text-rose-200 dark:bg-rose-950/50 dark:border-rose-800 rounded-lg px-3.5 py-2.5"
+            className="flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5"
           >
             <span>{error}</span>
             {failedQuestion && (
@@ -490,7 +533,7 @@ export const AdvisorPanel = ({ report }) => {
                 type="button"
                 disabled={isLoading}
                 onClick={() => sendQuestion(failedQuestion, { skipAppendUser: true })}
-                className="inline-flex items-center gap-1 font-semibold underline hover:no-underline text-rose-800 dark:text-rose-100 disabled:opacity-50"
+                className="inline-flex items-center gap-1 font-semibold underline hover:no-underline text-rose-800 disabled:opacity-50"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 <span>Retry</span>
@@ -513,7 +556,7 @@ export const AdvisorPanel = ({ report }) => {
               onKeyDown={handleKeyDown}
               disabled={isLoading}
               placeholder="Ask about competitors, MVP trade-offs, pricing, risks, or your first 100 customers..."
-              className="flex-1 resize-none rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 dark:disabled:bg-slate-900"
+              className="flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100"
             />
             <Button
               type="submit"
@@ -535,10 +578,10 @@ export const AdvisorPanel = ({ report }) => {
               )}
             </Button>
           </div>
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">
-            Press <kbd className="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 font-mono">Enter</kbd>{' '}
-            or <kbd className="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 font-mono">Ctrl+Enter</kbd>{' '}
-            to send &bull; <kbd className="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 font-mono">Shift+Enter</kbd>{' '}
+          <p className="text-[11px] text-slate-400">
+            Press <kbd className="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono">Enter</kbd>{' '}
+            or <kbd className="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono">Ctrl+Enter</kbd>{' '}
+            to send &bull; <kbd className="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono">Shift+Enter</kbd>{' '}
             for new line
           </p>
         </form>

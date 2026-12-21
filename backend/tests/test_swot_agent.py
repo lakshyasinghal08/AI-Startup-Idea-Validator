@@ -232,3 +232,33 @@ def test_swot_agent_accepts_custom_service():
     mock_service = MagicMock()
     agent = SWOTAgent(service=mock_service)
     assert agent.llm_service is mock_service
+
+
+def test_report_agent_preserves_market_trends_normalizes_dict_gap_and_computes_scores():
+    report_agent = ReportAgent()
+    market = {
+        **MOCK_MARKET,
+        "market_size": "$96.7B Global EdTech",
+        "growth_rate": "12.1% CAGR",
+        "trends": ["AI mock interview adoption on campuses", "Short-form daily prep"],
+        "market_demand_score": 89.0,
+    }
+    competitors = {
+        "direct_competitors": [{"name": "Interviewing.io", "pricing": "$225/session"}],
+        "indirect_competitors": [{"name": "Pramp"}],
+        "market_gaps": [{"gap": "Sub-$20/mo STAR + coding coaching"}],
+        "defensive_moats": ["Proprietary interview scoring rubric", "Campus telemetry"],
+    }
+    report = report_agent.compile_report(
+        extracted_idea=MOCK_IDEA,
+        search_snippets=[{"title": "EdTech Report", "url": "https://example.com", "content": "AI interview demand is accelerating rapidly across universities."}],
+        market_data=market,
+        competitor_data=competitors,
+        swot_data={"strengths": ["Low inference cost", "STAR rubric", "Fast iteration"], "weaknesses": ["New brand"]},
+    )
+    assert report["market_trends"] == ["AI mock interview adoption on campuses", "Short-form daily prep"]
+    assert report["competitor_analysis"]["market_gap"] == "Sub-$20/mo STAR + coding coaching"
+    assert report["competitor_analysis"]["indirect_competitors"] == ["Pramp"]
+    assert report["scores"]["market_demand"] == 89.0
+    assert report["scores"]["feasibility"] != 85.0 or report["scores"]["uniqueness"] != 81.0
+    assert "$96.7B Global EdTech" in report["market_research"]
