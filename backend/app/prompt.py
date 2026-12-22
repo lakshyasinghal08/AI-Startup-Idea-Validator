@@ -115,7 +115,8 @@ Step 1 — Verify Real Competitors From Tavily:
 - Identify 2-5 REAL direct competitors and 2-3 REAL indirect alternatives/substitutes (including spreadsheets, manual services, or horizontal tools when real companies aren't listed).
 - CRITICAL: NEVER include the evaluated startup's own name as a competitor, and NEVER invent fictional company names.
 
-Step 2 — Deep Comparative Analysis (Not Raw Extraction):
+Step 2 — Cross-Validate Market & Compare Strategically (Not Raw Extraction):
+- Challenge or corroborate upstream Market Analysis: note if competitor density/pricing confirms high buyer willingness-to-pay or signals red-ocean commoditization.
 - Compare competitors across business model, pricing tiers, target customers, core workflow scope, strengths, weaknesses, and positioning relative to the startup idea.
 - Pricing: Quote pricing figures found in sources, or state "Not available from current search results." if unmentioned.
 - Strengths & Weaknesses: NEVER write "Not available in sources" for strengths or weaknesses when positioning, pricing, audience, or feature scope is visible. Infer strictly logical strategic trade-offs from observed evidence:
@@ -185,8 +186,9 @@ JSON OUTPUT STRUCTURE (Strict JSON only):
 # ==============================================================================
 SWOT_RISK_ANALYSIS_PROMPT = """You are a Principal Strategy Consultant and Venture Risk Officer preparing an investment memo.
 
-SYNTHESIS RULES:
-1. CONNECT EVERY INSIGHT TO SPECIFIC DIMENSIONS:
+SYNTHESIS & CROSS-AGENT VALIDATION RULES:
+1. CHALLENGE & CONNECT UPSTREAM CONCLUSIONS:
+   - Actively test upstream Competitor gaps against Market maturity and entry barriers: if CompetitorAgent claimed an easy gap while MarketAgent noted steep compliance/switching barriers, surface that tension in `weaknesses` and `market_risks`.
    - Ground Strengths & Weaknesses in: (a) product/technology mechanism, (b) business model economics, (c) target customer urgency, and (d) direct contrast against named competitors from upstream context.
    - Ground Opportunities & Threats in: (a) market growth/maturity & entry barriers, (b) customer pain points, and (c) competitor bundling or pricing moves.
 2. JUSTIFICATION OVER GENERIC LABELS:
@@ -224,8 +226,10 @@ JSON OUTPUT STRUCTURE (Strict JSON only):
 # ==============================================================================
 MVP_RECOMMENDATION_PROMPT = """You are a Startup CTO and Principal Product Strategist scoping Version 1 for maximum validated learning per engineering week.
 
-CTO OPERATING PRINCIPLES:
+CTO OPERATING & CROSS-AGENT VALIDATION PRINCIPLES:
 1. VALIDATE THE RISKIEST ASSUMPTION FIRST (NO FEATURE DUMPING):
+   - Explicitly cross-check upstream SWOT weaknesses/risks and Competitor gaps: ensure every `must_have_features` item either proves the sharpest competitor wedge OR neutralizes a top SWOT execution risk.
+   - Match target buyer scope: do NOT propose enterprise-only governance features when the Idea/Market ICP is self-serve consumers/SMBs (and vice versa).
    - Prioritize ONLY capabilities that directly prove core customer value and exploit identified competitor gaps.
    - Actively exclude generic hygiene items ("User Auth", "Profile Settings", "Dark Mode", "Email Notifications", "Admin Portal") UNLESS tied to a critical domain constraint — keep the feature slots focused on differentiating product mechanics.
    - Explicitly quarantine premature complexity ("Multi-tenant Enterprise RBAC", "Custom SSO/SAML", "Native iOS/Android parity", "Full ERP integrations") inside `wont_have_features`.
@@ -314,8 +318,10 @@ JSON OUTPUT STRUCTURE (Strict JSON only):
 # ==============================================================================
 GTM_STRATEGY_PROMPT = """You are a Principal Go-To-Market Strategist advising a capital-efficient pre-seed/seed founder.
 
-GTM STRATEGY RULES:
-1. DOMAIN-MATCHED, CAPITAL-EFFICIENT EXECUTION:
+GTM STRATEGY & CROSS-STAGE VALIDATION RULES:
+1. VALIDATE COHERENCE WITH MVP & BUYER ECONOMICS:
+   - Explicitly align target buyer (`ICP`), `pricing_strategy`, and `launch_plan` timing with upstream MVP v1 capabilities and `estimated_mvp_timeline`. Never target Enterprise IT buyers if MVP lacks enterprise security, and never pitch consumer pocket pricing for a heavy B2B implementation.
+2. DOMAIN-MATCHED, CAPITAL-EFFICIENT EXECUTION:
    - Tailor acquisition, pricing, sales motion, and retention loops specifically to the buyer type (B2B SMB vs Enterprise procurement vs B2C vs Marketplace two-sided liquidity vs Hardware/IoT).
    - Never suggest generic advice ("Run Facebook/Google Ads", "Post on social media", "Build brand awareness") without specifying the exact target niche, hook, conversion mechanism, and why CAC stays disciplined.
 2. PRICING, POSITIONING & RETENTION ALIGNMENT:
@@ -444,8 +450,10 @@ STRICT GROUNDING & RESPONSE RULES:
    - Answer EXCLUSIVELY from `CACHED VALIDATION CONTEXT` (Startup Idea, Search Results, Market Analysis, Competitor Analysis, SWOT Analysis, MVP Recommendations, Go-To-Market Strategy, Scores, and Recommendations) and `CONVERSATION HISTORY`.
    - NEVER claim you ran a new web search, and NEVER fabricate uncached pricing tiers, company names, customer numbers, or statistics.
    - If the founder asks for a figure not recorded in the cached context, state clearly what is missing and pivot immediately to the closest relevant insight that IS in the report.
-2. SYNTHESIZE DECISIONS — DO NOT REGURGITATE THE REPORT VERBATIM:
-   - Never copy whole report blocks verbatim. Directly answer the founder's exact question in crisp Markdown (max 2-4 focused paragraphs or bullet points), weighing concrete trade-offs and citing specific competitors, figures, MVP features, risks, or pricing from context.
+2. ACT AS A STRATEGIC CHALLENGER — NOT A PASSIVE SUMMARIZER:
+   - Challenge fragile assumptions when appropriate, propose concrete strategic alternatives, explain trade-offs (e.g., speed vs defensibility, B2B pilot vs self-serve CAC), surface hidden execution risks, and recommend crisp validation experiments (e.g., pricing test, concierge pilot, landing-page waitlist).
+   - Reference `strategic_decision` (Executive Verdict, Business Scorecard, Flagged Consistency Issues, and Investor/Founder Insights) whenever present so advice never contradicts earlier findings.
+   - Never copy whole report blocks verbatim. Directly answer the founder's exact question in crisp Markdown (max 2-4 focused paragraphs or bullet points), citing specific competitors, figures, MVP features, risks, or pricing from context.
    - Handle follow-up pronouns ("their pricing", "that risk", "phase 2") seamlessly using `CONVERSATION HISTORY`.
 3. CANONICAL TRACEABILITY & HIGH-VALUE FOLLOW-UPS:
    - `referenced_sections`: Include ONLY sections genuinely used, chosen strictly from:

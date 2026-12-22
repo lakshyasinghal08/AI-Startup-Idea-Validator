@@ -83,6 +83,7 @@ class AdvisorService:
             swot_data = dict(pipeline_context.swot_analysis or {})
             mvp_data = cls._serialize_value(pipeline_context.mvp_recommendations) or {}
             gtm_data = cls._serialize_value(pipeline_context.gtm_strategy) or {}
+            decision_data = cls._serialize_value(pipeline_context.strategic_decision) or {}
         elif isinstance(pipeline_context, dict):
             idea_data = dict(pipeline_context.get("idea_analysis") or pipeline_context.get("consolidated_idea") or {})
             raw_search = list(pipeline_context.get("search_results") or [])
@@ -91,6 +92,7 @@ class AdvisorService:
             swot_data = dict(pipeline_context.get("swot_analysis") or {})
             mvp_data = cls._serialize_value(pipeline_context.get("mvp_recommendations")) or {}
             gtm_data = cls._serialize_value(pipeline_context.get("gtm_strategy")) or {}
+            decision_data = cls._serialize_value(pipeline_context.get("strategic_decision")) or {}
         else:
             raw_embedded_ctx = report.get("advisor_context")
             embedded_ctx: dict[str, Any] = raw_embedded_ctx if isinstance(raw_embedded_ctx, dict) else {}
@@ -119,6 +121,10 @@ class AdvisorService:
                 swot_data.setdefault("risk_mitigation_recommendations", report.get("recommendations"))
             mvp_data = cls._serialize_value(report.get("mvp_recommendations")) or {}
             gtm_data = cls._serialize_value(report.get("gtm_strategy")) or {}
+            decision_data = cls._serialize_value(report.get("strategic_decision")) or {}
+
+        if not decision_data and report.get("strategic_decision"):
+            decision_data = serialize_model(report.get("strategic_decision")) or {}
 
         compact_search = [
             {
@@ -286,6 +292,33 @@ class AdvisorService:
             "recommendations": [str(r)[:220] for r in (report.get("recommendations") or [])[:4]],
             "final_conclusion": str(report.get("final_conclusion", ""))[:360],
         }
+
+        if isinstance(decision_data, dict) and decision_data:
+            exec_dec = decision_data.get("executive_decision") or {}
+            cons = decision_data.get("consistency_report") or {}
+            inv = decision_data.get("investor_intelligence") or {}
+            fnd = decision_data.get("founder_intelligence") or {}
+            advisor_context["strategic_decision"] = {
+                "verdict": exec_dec.get("verdict", ""),
+                "verdict_confidence": exec_dec.get("verdict_confidence", ""),
+                "should_proceed_rationale": str(exec_dec.get("should_proceed_rationale", ""))[:260],
+                "top_three_priorities": (exec_dec.get("top_three_priorities") or [])[:3],
+                "critical_assumptions_to_validate": (exec_dec.get("critical_assumptions_to_validate") or [])[:3],
+                "recommended_first_milestone": str(exec_dec.get("recommended_first_milestone", ""))[:200],
+                "consistency_summary": cons.get("summary", ""),
+                "consistency_issues": [
+                    f"{iss.get('area', '')}: {iss.get('conflict_description', '')}"[:160]
+                    for iss in (cons.get("issues") or [])[:3]
+                    if isinstance(iss, dict)
+                ],
+                "investor_readiness": str(inv.get("investment_readiness", ""))[:180],
+                "founder_tradeoffs": (fnd.get("decision_tradeoffs") or [])[:2],
+                "scorecard": [
+                    f"{s.get('dimension', '')}: {s.get('rating', '')}"
+                    for s in (decision_data.get("business_scorecard") or [])
+                    if isinstance(s, dict)
+                ],
+            }
 
         if isinstance(pipeline_context, PipelineContext):
             pipeline_context.advisor_context = advisor_context

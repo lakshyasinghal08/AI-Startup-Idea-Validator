@@ -259,6 +259,96 @@ class GTMSuccessMetric(BaseModel):
     reasoning: str
 
 
+class PrioritizedDecisionItem(BaseModel):
+    """Single ranked strategic decision connecting evidence to execution priority."""
+    rank: int = Field(ge=1)
+    priority: str = Field(default="P1 High", description="P0 Critical | P1 High | P2 Medium")
+    recommendation: str
+    evidence: str
+    reasoning: str
+    business_impact: str
+    risk: str
+    confidence: str = Field(default="Moderate", description="High | Moderate | Low")
+    implementation_order: int = Field(default=1, ge=1)
+    technical_complexity: str = Field(default="Medium", description="Low | Medium | High")
+    expected_roi: str = Field(default="High")
+    time_to_build: str = Field(default="2-4 weeks")
+
+
+class BusinessScorecardItem(BaseModel):
+    """Qualitative strategic dimension rating backed by concrete explanation."""
+    dimension: str
+    rating: str = Field(description="High | Moderate-High | Moderate | Low-Moderate | Low")
+    tier_level: int = Field(default=3, ge=1, le=5)
+    explanation: str
+
+
+class ConsistencyIssue(BaseModel):
+    """Detected cross-agent contradiction and its resolution note."""
+    area: str
+    severity: str = Field(default="Moderate", description="High | Moderate | Low")
+    conflict_description: str
+    resolution: str
+
+
+class ConsistencyReport(BaseModel):
+    """Cross-agent consistency audit verifying alignment across pipeline stages."""
+    is_consistent: bool = True
+    conflicts_detected: int = 0
+    issues: list[ConsistencyIssue] = Field(default_factory=list)
+    summary: str = Field(default="All pipeline stages align cleanly.")
+
+
+class InvestorIntelligence(BaseModel):
+    """VC and institutional investor diligence assessment grounded in evidence."""
+    investment_readiness: str
+    competitive_moat: str
+    scalability: str
+    defensibility: str
+    market_timing: str
+    founder_execution_risk: str
+    monetization_potential: str
+    capital_efficiency: str
+    growth_potential: str
+    funding_attractiveness: str
+
+
+class FounderPlaybookBrief(BaseModel):
+    """Practical, capital-efficient founder execution playbook."""
+    first_customer: str
+    fastest_validation: str
+    lowest_cost_mvp: str
+    early_traction: str
+    early_revenue: str
+    execution_roadmap: str
+    biggest_startup_risks: list[str] = Field(default_factory=list)
+    highest_leverage_actions: list[str] = Field(default_factory=list)
+    decision_tradeoffs: list[str] = Field(default_factory=list)
+
+
+class ExecutiveDecisionSummary(BaseModel):
+    """Executive decision memo synthesizing whether and how the startup should proceed."""
+    verdict: str = Field(default="Proceed with Caution", description="Proceed | Proceed with Caution | Pivot / Refine Scope")
+    verdict_confidence: str = Field(default="Moderate")
+    should_proceed_rationale: str
+    top_opportunities: list[str] = Field(default_factory=list)
+    top_risks: list[str] = Field(default_factory=list)
+    top_three_priorities: list[str] = Field(default_factory=list)
+    immediate_next_actions: list[str] = Field(default_factory=list)
+    recommended_first_milestone: str
+    critical_assumptions_to_validate: list[str] = Field(default_factory=list)
+
+
+class StrategicDecisionBrief(BaseModel):
+    """Complete Strategic Decision Support output synthesized across all pipeline stages."""
+    executive_decision: ExecutiveDecisionSummary
+    prioritized_decisions: list[PrioritizedDecisionItem] = Field(default_factory=list)
+    business_scorecard: list[BusinessScorecardItem] = Field(default_factory=list)
+    investor_intelligence: InvestorIntelligence
+    founder_intelligence: FounderPlaybookBrief
+    consistency_report: ConsistencyReport = Field(default_factory=ConsistencyReport)
+
+
 class GoToMarketStrategyOutput(BaseModel):
     """Strongly-typed contract for Go-To-Market Strategy Agent (16 launch components)."""
     executive_gtm_summary: GTMStrategyHighlight
@@ -344,6 +434,10 @@ class IdeaValidationResponse(BaseModel):
     advisor_context: dict[str, Any] | None = Field(
         default=None,
         description="Optional cached dossier context used for Conversational Advisor follow-up chat",
+    )
+    strategic_decision: StrategicDecisionBrief | None = Field(
+        default=None,
+        description="Optional Strategic Decision Support brief, scorecard, and consistency audit",
     )
 
 

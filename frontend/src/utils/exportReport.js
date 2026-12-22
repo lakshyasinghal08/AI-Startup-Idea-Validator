@@ -218,6 +218,54 @@ const formatGtmSection = (gtm) => {
   return lines.join('\n');
 };
 
+const formatDecisionSection = (decision) => {
+  if (!decision?.executive_decision) return '';
+  const exec = decision.executive_decision;
+  const lines = [
+    '## Executive Decision Brief',
+    `- **Verdict:** ${exec.verdict || 'N/A'} (${exec.verdict_confidence || 'Moderate'} Confidence)`,
+    exec.should_proceed_rationale || '',
+    '',
+  ];
+
+  if (Array.isArray(exec.top_three_priorities) && exec.top_three_priorities.length > 0) {
+    lines.push('### Top 3 Priorities', formatList(exec.top_three_priorities, '1.'), '');
+  }
+  if (Array.isArray(exec.immediate_next_actions) && exec.immediate_next_actions.length > 0) {
+    lines.push('### Immediate Next Actions', formatList(exec.immediate_next_actions), '');
+  }
+  if (exec.recommended_first_milestone) {
+    lines.push(`**Recommended First Milestone:** ${exec.recommended_first_milestone}`, '');
+  }
+  if (Array.isArray(exec.critical_assumptions_to_validate) && exec.critical_assumptions_to_validate.length > 0) {
+    lines.push('### Critical Assumptions to Validate', formatList(exec.critical_assumptions_to_validate), '');
+  }
+  if (Array.isArray(decision.business_scorecard) && decision.business_scorecard.length > 0) {
+    lines.push('### Business Scorecard');
+    decision.business_scorecard.forEach((s) => {
+      lines.push(`- **${s.dimension}:** ${s.rating} — ${s.explanation}`);
+    });
+    lines.push('');
+  }
+  if (Array.isArray(decision.prioritized_decisions) && decision.prioritized_decisions.length > 0) {
+    lines.push('### Prioritized Decision Matrix');
+    decision.prioritized_decisions.forEach((d) => {
+      lines.push(
+        `- **#${d.rank} [${d.priority}] ${d.recommendation}** | Evidence: ${d.evidence} | Impact: ${d.business_impact} | Risk: ${d.risk} | Confidence: ${d.confidence}`
+      );
+    });
+    lines.push('');
+  }
+  if (decision.consistency_report && Array.isArray(decision.consistency_report.issues) && decision.consistency_report.issues.length > 0) {
+    lines.push('### Cross-Agent Consistency Notes');
+    decision.consistency_report.issues.forEach((i) => {
+      lines.push(`- **${i.area} (${i.severity}):** ${i.conflict_description} -> *Resolution:* ${i.resolution}`);
+    });
+    lines.push('');
+  }
+  return lines.join('\n');
+};
+
 export const generateMarkdownReport = (report) => {
   if (!report) return '';
 
@@ -342,6 +390,7 @@ export const generateMarkdownReport = (report) => {
     '',
     ...(mvpSection ? [mvpSection] : []),
     ...(gtmSection ? [gtmSection] : []),
+    ...(report.strategic_decision ? [formatDecisionSection(report.strategic_decision)] : []),
     ...(advisorSection ? [advisorSection] : []),
     '## Strategic Verdict & Final Conclusion',
     report.final_conclusion || '',

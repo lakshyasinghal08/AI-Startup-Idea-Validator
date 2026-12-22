@@ -32,7 +32,12 @@ from app.agents.mvp_agent import MVPRecommendationAgent, mvp_agent
 from app.agents.search_agent import SearchAgent, search_agent
 from app.agents.swot_agent import SWOTAgent, swot_agent
 from app.core.logging import logger
-from app.schemas.idea_schema import GoToMarketStrategyOutput, MVPRecommendationOutput
+from app.schemas.idea_schema import (
+    GoToMarketStrategyOutput,
+    MVPRecommendationOutput,
+    StrategicDecisionBrief,
+)
+from app.services.decision_engine import StrategicDecisionEngine, decision_engine
 from app.services.llm_service import LLMConfigurationError
 from app.services.tavily_service import TavilyConfigurationError
 
@@ -65,6 +70,7 @@ class PipelineContext:
     swot_analysis: dict[str, Any] = field(default_factory=dict)
     mvp_recommendations: MVPRecommendationOutput | None = None
     gtm_strategy: GoToMarketStrategyOutput | None = None
+    strategic_decision: StrategicDecisionBrief | None = None
     advisor_context: dict[str, Any] = field(default_factory=dict)
     extra_results: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
@@ -96,6 +102,7 @@ class ValidationOrchestrator:
         swot_agent_instance: SWOTAgent | None = None,
         mvp_agent_instance: MVPRecommendationAgent | None = None,
         gtm_agent_instance: GoToMarketStrategyAgent | None = None,
+        decision_engine_instance: StrategicDecisionEngine | None = None,
         extra_stages: list[PipelineStage] | None = None,
     ):
         self.idea_agent = idea_agent_instance or idea_agent
@@ -105,6 +112,7 @@ class ValidationOrchestrator:
         self.swot_agent = swot_agent_instance or swot_agent
         self.mvp_agent = mvp_agent_instance or mvp_agent
         self.gtm_agent = gtm_agent_instance or gtm_agent
+        self.decision_engine = decision_engine_instance or decision_engine
         self._extra_stages: list[PipelineStage] = list(extra_stages or [])
 
     def register_stage(
@@ -391,6 +399,22 @@ class ValidationOrchestrator:
         else:
             context.gtm_strategy = None
 
+        # Deterministic Strategic Decision Support & Consistency Audit (zero extra LLM calls)
+        try:
+            context.strategic_decision = self.decision_engine.synthesize(
+                consolidated_idea=context.consolidated_idea,
+                search_results=context.search_results,
+                market_data=context.market_analysis,
+                competitor_data=context.competitor_analysis,
+                swot_data=context.swot_analysis,
+                mvp_data=context.mvp_recommendations,
+                gtm_data=context.gtm_strategy,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[Orchestrator] Strategic Decision Engine failed (%s); continuing.", exc)
+            context.warnings.append(f"Decision Engine skipped: {exc!s}")
+            context.strategic_decision = None
+
         # Extensible Milestone 3+ downstream stages (when registered)
         for stage in self._extra_stages:
             def _run_extra(target_stage: PipelineStage = stage) -> Any:
@@ -423,6 +447,7 @@ class ValidationOrchestrator:
             "swot_analysis": context.swot_analysis,
             "mvp_recommendations": context.mvp_recommendations,
             "gtm_strategy": context.gtm_strategy,
+            "strategic_decision": context.strategic_decision,
             "pipeline_context": context,
             "warnings": context.warnings,
             "extra_results": context.extra_results,

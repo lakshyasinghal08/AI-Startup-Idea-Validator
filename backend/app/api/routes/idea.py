@@ -127,6 +127,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
     swot_data = orchestrated.get("swot_analysis") or {}
     mvp_data = orchestrated.get("mvp_recommendations")
     gtm_data = orchestrated.get("gtm_strategy")
+    strategic_decision = orchestrated.get("strategic_decision")
 
     # Step 6: Report Synthesis Agent (16 Sections)
     report_dict = report_agent.compile_report(
@@ -192,6 +193,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         market_sizing=report_dict.get("market_sizing", {}),
         mvp_recommendations=mvp_data,
         gtm_strategy=gtm_data,
+        strategic_decision=strategic_decision,
     )
 
     cached_advisor_context = advisor_service.store_session(

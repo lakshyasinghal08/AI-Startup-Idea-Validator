@@ -31,6 +31,7 @@ import MVPSection from '@/components/validator/MVPSection';
 import PipelineProgressBanner from '@/components/validator/PipelineProgressBanner';
 import QuickSummaryGrid from '@/components/validator/QuickSummaryGrid';
 import ReportNavigation from '@/components/validator/ReportNavigation';
+import StrategicDecisionCard from '@/components/validator/StrategicDecisionCard';
 import {
   copyReportToClipboard,
   downloadMarkdownFile,
@@ -343,6 +344,8 @@ export const ReportView = ({ report, onReset }) => {
                 {report.executive_summary || report.summary || 'Executive summary pending synthesis.'}
               </p>
             </Card>
+
+            <StrategicDecisionCard decision={report.strategic_decision} />
 
             <Card
               title="Startup Overview"
