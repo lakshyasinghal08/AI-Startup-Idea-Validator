@@ -89,7 +89,7 @@ export const ValidationLoadingState = ({ requestPhase = 'running' }) => {
                   <p className="text-sm font-semibold text-slate-900">
                     {idx + 1}. {node.label}
                   </p>
-                  <p className="text-xs text-slate-500 truncate sm:whitespace-normal">{node.detail}</p>
+                  <p className="text-xs text-slate-500 break-words leading-relaxed">{node.detail}</p>
                 </div>
                 <div className="flex-shrink-0">
                   {isCompleted ? (

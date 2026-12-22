@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -13,25 +13,29 @@ import Card from '@/components/common/Card';
 const MOSCOW_BUCKETS = [
   {
     key: 'must_have_features',
-    title: 'Must Have (Core Loop)',
+    title: 'Must Have (Launch First)',
+    helper: 'Essential features required to solve the core problem and test real demand.',
     badgeStyle: 'bg-blue-50 text-blue-700 border-blue-200',
     cardStyle: 'bg-blue-50/40 border-blue-200/80',
   },
   {
     key: 'should_have_features',
-    title: 'Should Have (Near-Term)',
+    title: 'Should Have (Version 1.1)',
+    helper: 'High-value improvements to add right after early users validate the core flow.',
     badgeStyle: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     cardStyle: 'bg-emerald-50/40 border-emerald-200/80',
   },
   {
     key: 'could_have_features',
-    title: 'Could Have (Later)',
+    title: 'Could Have (Nice-to-Have)',
+    helper: 'Helpful extras to consider once retention and core usage are proven.',
     badgeStyle: 'bg-slate-100 text-slate-700 border-slate-200',
     cardStyle: 'bg-slate-50/70 border-slate-200',
   },
   {
     key: 'wont_have_features',
-    title: "Won't Have (Deferred)",
+    title: "Won't Have (Skip For Now)",
+    helper: 'Complex features intentionally deferred so you can launch faster without bloat.',
     badgeStyle: 'bg-amber-50 text-amber-800 border-amber-200',
     cardStyle: 'bg-amber-50/30 border-amber-200/80',
   },
@@ -42,6 +46,8 @@ const MOSCOW_BUCKETS = [
  * build phases, pragmatic tech stack, timeline, metrics, and go/no-go criteria.
  */
 export const MVPSection = ({ mvp }) => {
+  const [activeTab, setActiveTab] = useState('scope');
+
   if (!mvp) {
     return (
       <Card
@@ -65,92 +71,131 @@ export const MVPSection = ({ mvp }) => {
   const metrics = Array.isArray(mvp.validation_metrics) ? mvp.validation_metrics : [];
   const criteria = Array.isArray(mvp.success_criteria) ? mvp.success_criteria : [];
 
+  const showScope = activeTab === 'scope' || activeTab === 'all';
+  const showExecution = activeTab === 'execution' || activeTab === 'all';
+
   return (
     <section aria-labelledby="mvp-section-heading" className="space-y-6">
-      <Card
-        title="MVP Feature Roadmap"
-        subtitle="Minimum viable scope designed to validate demand quickly with minimal build overhead"
-        icon={Layers}
-        iconClassName="text-violet-600 bg-violet-50 border-violet-100"
-        headerAction={
-          mvp.estimated_mvp_timeline && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{mvp.estimated_mvp_timeline}</span>
-            </span>
-          )
-        }
-      >
-        <div id="mvp-section-heading" className="space-y-6">
-          {mvp.core_value_proposition && (
-            <div className="bg-violet-50/70 border border-violet-200/80 rounded-xl p-4 sm:p-5 space-y-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-violet-800">
-                Core MVP Value Proposition
-              </p>
-              <p className="text-sm sm:text-base font-medium text-slate-900 leading-relaxed break-words">
-                {mvp.core_value_proposition}
-              </p>
-            </div>
-          )}
+      {/* Focused Sub-view Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 no-print">
+        <p className="text-xs text-slate-600">
+          Switch views to focus on <span className="font-semibold text-slate-800">what to build first</span> or{' '}
+          <span className="font-semibold text-slate-800">how to build and measure it</span>.
+        </p>
+        <div className="inline-flex flex-wrap gap-1.5" role="tablist" aria-label="MVP Roadmap Views">
+          {[
+            { id: 'scope', label: '1. Feature Priority (MoSCoW)' },
+            { id: 'execution', label: '2. Build Order, Stack & Metrics' },
+            { id: 'all', label: 'View All' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                activeTab === tab.id
+                  ? 'bg-violet-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-          {/* MoSCoW Feature Prioritization Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {MOSCOW_BUCKETS.map((bucket) => {
-              const items = Array.isArray(mvp[bucket.key]) ? mvp[bucket.key] : [];
-              if (items.length === 0) return null;
-              return (
-                <div
-                  key={bucket.key}
-                  className={`rounded-xl border p-4 space-y-3 ${bucket.cardStyle}`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                      {bucket.title}
-                    </h4>
-                    <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${bucket.badgeStyle}`}
-                    >
-                      {items.length}
-                    </span>
-                  </div>
-                  <div className="space-y-2.5">
-                    {items.map((feat, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-white rounded-lg border border-slate-200/80 p-3 space-y-1.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs sm:text-sm font-semibold text-slate-900 break-words">
-                            {feat.name}
-                          </span>
-                          {feat.implementation_effort && (
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                              Effort: {feat.implementation_effort}
+      <div className={showScope ? 'block' : 'hidden print:block'}>
+        <Card
+          title="MVP Feature Roadmap"
+          subtitle="What to build first (MoSCoW method) so you can validate customer demand without overbuilding"
+          icon={Layers}
+          iconClassName="text-violet-600 bg-violet-50 border-violet-100"
+          headerAction={
+            mvp.estimated_mvp_timeline && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{mvp.estimated_mvp_timeline}</span>
+              </span>
+            )
+          }
+        >
+          <div id="mvp-section-heading" className="space-y-6">
+            {mvp.core_value_proposition && (
+              <div className="bg-violet-50/70 border border-violet-200/80 rounded-xl p-4 sm:p-5 space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-violet-800">
+                  Core MVP Promise (First Version Goal)
+                </p>
+                <p className="text-sm sm:text-base font-medium text-slate-900 leading-relaxed break-words">
+                  {mvp.core_value_proposition}
+                </p>
+              </div>
+            )}
+
+            {/* MoSCoW Feature Prioritization Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {MOSCOW_BUCKETS.map((bucket) => {
+                const items = Array.isArray(mvp[bucket.key]) ? mvp[bucket.key] : [];
+                if (items.length === 0) return null;
+                return (
+                  <div
+                    key={bucket.key}
+                    className={`rounded-xl border p-4 space-y-3 ${bucket.cardStyle}`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                          {bucket.title}
+                        </h4>
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${bucket.badgeStyle}`}
+                        >
+                          {items.length}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 leading-snug">{bucket.helper}</p>
+                    </div>
+                    <div className="space-y-2.5">
+                      {items.map((feat, idx) => (
+                        <div
+                          key={idx}
+                          className="bg-white rounded-lg border border-slate-200/80 p-3 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs sm:text-sm font-semibold text-slate-900 break-words">
+                              {feat.name}
                             </span>
+                            {feat.implementation_effort && (
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                                Effort: {feat.implementation_effort}
+                              </span>
+                            )}
+                          </div>
+                          {feat.description && (
+                            <p className="text-xs text-slate-700 leading-relaxed break-words">
+                              {feat.description}
+                            </p>
+                          )}
+                          {feat.reasoning && (
+                            <p className="text-[11px] text-slate-500 border-t border-slate-100 pt-1.5 break-words">
+                              <span className="font-semibold text-slate-700">Why this matters: </span>
+                              {feat.reasoning}
+                            </p>
                           )}
                         </div>
-                        {feat.description && (
-                          <p className="text-xs text-slate-700 leading-relaxed break-words">
-                            {feat.description}
-                          </p>
-                        )}
-                        {feat.reasoning && (
-                          <p className="text-[11px] text-slate-500 border-t border-slate-100 pt-1.5 break-words">
-                            <span className="font-semibold text-slate-700">Why: </span>
-                            {feat.reasoning}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      </div>
 
-      {/* Development Sequence & Pragmatic Tech Stack */}
+      {/* Development Sequence, Tech Stack, Metrics & Criteria */}
+      <div className={showExecution ? 'space-y-6' : 'hidden print:block space-y-6'}>
       {(phases.length > 0 || techStack.length > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {phases.length > 0 && (
@@ -282,6 +327,7 @@ export const MVPSection = ({ mvp }) => {
           )}
         </div>
       )}
+      </div>
     </section>
   );
 };

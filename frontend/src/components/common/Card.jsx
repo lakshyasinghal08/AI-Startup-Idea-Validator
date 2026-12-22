@@ -29,7 +29,7 @@ export const Card = ({
             )}
             <div className="min-w-0">
               {title && (
-                <h3 className="font-semibold text-slate-900 text-base tracking-tight truncate">
+                <h3 className="font-semibold text-slate-900 text-base tracking-tight break-words">
                   {title}
                 </h3>
               )}

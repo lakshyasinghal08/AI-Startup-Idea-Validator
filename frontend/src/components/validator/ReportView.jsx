@@ -3,12 +3,10 @@ import {
   ArrowLeft,
   Award,
   BarChart3,
-  Building2,
   Check,
   CheckSquare,
   Compass,
   Copy,
-  CreditCard,
   Download,
   FileDown,
   FileText,
@@ -41,6 +39,29 @@ import {
 
 const RECOMMENDATION_ICONS = [Compass, Rocket, Target, TrendingUp];
 
+const WORKSPACE_TABS = [
+  { id: 'overview', label: 'Overview & Verdict' },
+  { id: 'market', label: 'Market & Competitors' },
+  { id: 'strategy', label: 'SWOT & Risks' },
+  { id: 'mvp', label: 'MVP Roadmap' },
+  { id: 'gtm', label: 'Go-To-Market' },
+  { id: 'advisor', label: 'AI Advisor' },
+  { id: 'all', label: 'Full Report' },
+];
+
+const SECTION_TO_TAB = {
+  'report-overview': 'overview',
+  'report-conclusion': 'overview',
+  'report-market': 'market',
+  'report-competitors': 'market',
+  'report-swot': 'strategy',
+  'report-recommendations': 'strategy',
+  'report-risks': 'strategy',
+  'report-mvp': 'mvp',
+  'report-gtm': 'gtm',
+  'report-advisor': 'advisor',
+};
+
 /**
  * Extracts a bold headline figure (e.g. "$96.7 B", "12.10%", "$241.1 billion")
  * from narrative TAM/SAM/SOM/CAGR text while keeping the full sentence readable.
@@ -62,6 +83,21 @@ const parseMetricDisplay = (rawText) => {
 
 export const ReportView = ({ report, onReset }) => {
   const [copied, setCopied] = useState(false);
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('overview');
+  const [activeNavId, setActiveNavId] = useState('report-overview');
+
+  const isTabVisible = (tabId) => activeWorkspaceTab === 'all' || activeWorkspaceTab === tabId;
+
+  const handleSelectNavSection = (sectionId) => {
+    setActiveNavId(sectionId);
+    const targetTab = SECTION_TO_TAB[sectionId] || 'overview';
+    if (activeWorkspaceTab !== 'all' && activeWorkspaceTab !== targetTab) {
+      setActiveWorkspaceTab(targetTab);
+    }
+    setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
 
   const handleCopy = async () => {
     try {
@@ -82,13 +118,14 @@ export const ReportView = ({ report, onReset }) => {
   };
 
   const handleJumpToAdvisor = () => {
-    const el = document.getElementById('report-advisor');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveNavId('report-advisor');
+    if (activeWorkspaceTab !== 'all') {
+      setActiveWorkspaceTab('advisor');
     }
     setTimeout(() => {
+      document.getElementById('report-advisor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       document.getElementById('advisor-chat-input')?.focus();
-    }, 350);
+    }, 80);
   };
 
   const overallScore = report.overall_validation_score || report.scores?.overall || 82.0;
@@ -107,12 +144,46 @@ export const ReportView = ({ report, onReset }) => {
     const cagrInfo = parseMetricDisplay(report.market_analysis?.cagr || report.market_potential?.cagr);
 
     return [
-      { label: 'TAM • Total Addressable Market', info: tamInfo, style: 'bg-slate-50 border-slate-200 text-slate-900' },
-      { label: 'SAM • Serviceable Available Market', info: samInfo, style: 'bg-slate-50 border-slate-200 text-slate-900' },
-      { label: 'SOM • Serviceable Obtainable Market', info: somInfo, style: 'bg-blue-50/70 border-blue-200 text-blue-900' },
-      { label: 'CAGR • Compound Annual Growth Rate', info: cagrInfo, style: 'bg-emerald-50/70 border-emerald-200 text-emerald-900' },
+      {
+        label: 'TAM • Total Addressable Market',
+        helper: 'Total yearly market demand if every potential buyer adopted this category.',
+        info: tamInfo,
+        style: 'bg-slate-50 border-slate-200 text-slate-900',
+      },
+      {
+        label: 'SAM • Serviceable Available Market',
+        helper: 'The slice of the total market your specific product model and region can reach.',
+        info: samInfo,
+        style: 'bg-slate-50 border-slate-200 text-slate-900',
+      },
+      {
+        label: 'SOM • Serviceable Obtainable Market',
+        helper: 'Realistic early-stage revenue share achievable in your first 1–3 years.',
+        info: somInfo,
+        style: 'bg-blue-50/70 border-blue-200 text-blue-900',
+      },
+      {
+        label: 'CAGR • Compound Annual Growth Rate',
+        helper: 'Average annual pace at which spending in this market is growing.',
+        info: cagrInfo,
+        style: 'bg-emerald-50/70 border-emerald-200 text-emerald-900',
+      },
     ];
   }, [report]);
+
+  const swotOpportunities = useMemo(
+    () => new Set(report.swot_analysis?.opportunities || report.swot?.opportunities || []),
+    [report]
+  );
+
+  const uniqueGrowthOpportunities = useMemo(() => {
+    const list =
+      report.opportunities ||
+      report.business_opportunities ||
+      report.growth_opportunities ||
+      [];
+    return list.filter((opp) => !swotOpportunities.has(opp));
+  }, [report, swotOpportunities]);
 
   return (
     <div className="space-y-6">
@@ -208,33 +279,78 @@ export const ReportView = ({ report, onReset }) => {
       <QuickSummaryGrid report={report} />
 
       {/* Mobile/Tablet Sticky Navigation */}
-      <ReportNavigation variant="mobile" />
+      <ReportNavigation
+        variant="mobile"
+        activeSectionId={activeNavId}
+        onSelectSection={handleSelectNavSection}
+      />
+
+      {/* Focused Workspace Section Switcher */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Report Sections">
+          {WORKSPACE_TABS.map((tab) => {
+            const isSelected = activeWorkspaceTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setActiveWorkspaceTab(tab.id);
+                  const firstMatch = Object.keys(SECTION_TO_TAB).find(
+                    (secId) => SECTION_TO_TAB[secId] === tab.id
+                  );
+                  if (firstMatch) setActiveNavId(firstMatch);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                  isSelected
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border border-slate-200/80 hover:bg-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] text-slate-500">
+          Viewing focused sections &bull; Switch to <span className="font-semibold text-slate-700">Full Report</span> or Print for all pages
+        </p>
+      </div>
 
       {/* Main Layout: Sticky Left Sidebar + Content */}
       <div className="flex flex-col lg:flex-row gap-8 items-start">
-        <ReportNavigation variant="desktop" />
+        <ReportNavigation
+          variant="desktop"
+          activeSectionId={activeNavId}
+          onSelectSection={handleSelectNavSection}
+        />
 
         <div className="flex-1 min-w-0 space-y-6 w-full">
           {/* 1. OVERVIEW */}
-          <div id="report-overview" className="space-y-6 scroll-mt-24">
+          <div
+            id="report-overview"
+            className={isTabVisible('overview') ? 'space-y-6 scroll-mt-24' : 'hidden print:block space-y-6 scroll-mt-24'}
+          >
             <Card
               title="Executive Summary"
-              subtitle="High-level synthesis and commercial viability assessment"
+              subtitle="Plain-language takeaway on startup viability, audience fit, and commercial potential"
               icon={FileText}
               iconClassName="text-blue-600 bg-blue-50 border-blue-100"
             >
-              <p className="text-sm sm:text-[15px] leading-relaxed text-slate-700">
+              <p className="text-sm sm:text-[15px] leading-relaxed text-slate-700 break-words">
                 {report.executive_summary || report.summary || 'Executive summary pending synthesis.'}
               </p>
             </Card>
 
             <Card
               title="Startup Overview"
-              subtitle="Venture proposition and market alignment"
+              subtitle="What the business offers and how it creates value"
               icon={Compass}
               iconClassName="text-indigo-600 bg-indigo-50 border-indigo-100"
             >
-              <p className="text-sm leading-relaxed text-slate-700">
+              <p className="text-sm leading-relaxed text-slate-700 break-words">
                 {report.startup_overview ||
                   report.idea_overview ||
                   report.problem_solution_fit ||
@@ -245,22 +361,22 @@ export const ReportView = ({ report, onReset }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card
                 title="Problem Statement"
-                subtitle="Customer friction and market inefficiencies"
+                subtitle="Customer friction and why current alternatives fall short"
                 icon={Target}
                 iconClassName="text-rose-600 bg-rose-50 border-rose-100"
               >
-                <p className="text-sm leading-relaxed text-slate-700">
+                <p className="text-sm leading-relaxed text-slate-700 break-words">
                   {report.problem_statement || 'Target customer pain points and operational friction.'}
                 </p>
               </Card>
 
               <Card
                 title="Proposed Solution"
-                subtitle="Product capability and core mechanism"
+                subtitle="How your product solves the problem faster or better"
                 icon={Lightbulb}
                 iconClassName="text-amber-600 bg-amber-50 border-amber-100"
               >
-                <p className="text-sm leading-relaxed text-slate-700">
+                <p className="text-sm leading-relaxed text-slate-700 break-words">
                   {report.proposed_solution ||
                     report.problem_solution_fit ||
                     'Proposed product capability and automation solution.'}
@@ -268,58 +384,31 @@ export const ReportView = ({ report, onReset }) => {
               </Card>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card
-                title="Target Customers"
-                subtitle="Ideal customer profile (ICP)"
-                icon={Users}
-                iconClassName="text-cyan-600 bg-cyan-50 border-cyan-100"
-              >
-                <p className="text-sm leading-relaxed text-slate-700">
-                  {report.target_customers || 'Primary customer segments and early adopter profiles.'}
-                </p>
-              </Card>
-
-              <Card
-                title="Industry Vertical"
-                subtitle="Primary market classification"
-                icon={Building2}
-                iconClassName="text-violet-600 bg-violet-50 border-violet-100"
-              >
-                <p className="text-sm font-semibold text-slate-900">
-                  {report.industry || 'Technology & Services'}
-                </p>
-                <p className="text-xs text-slate-500 mt-1.5">
-                  Domain-specific regulatory and adoption dynamics apply.
-                </p>
-              </Card>
-
-              <Card
-                title="Business Model"
-                subtitle="Monetization structure"
-                icon={CreditCard}
-                iconClassName="text-emerald-600 bg-emerald-50 border-emerald-100"
-              >
-                <p className="text-sm font-semibold text-slate-900">
-                  {report.business_model || 'Subscription SaaS / Freemium'}
-                </p>
-                <p className="text-xs text-slate-500 mt-1.5">
-                  Designed for predictable recurring unit economics.
-                </p>
-              </Card>
-            </div>
+            <Card
+              title="Target Customers"
+              subtitle="Who experiences this problem most urgently and is most likely to adopt first"
+              icon={Users}
+              iconClassName="text-cyan-600 bg-cyan-50 border-cyan-100"
+            >
+              <p className="text-sm leading-relaxed text-slate-700 break-words">
+                {report.target_customers || 'Primary customer segments and early adopter profiles.'}
+              </p>
+            </Card>
           </div>
 
           {/* 2. MARKET ANALYSIS */}
-          <div id="report-market" className="scroll-mt-24">
+          <div
+            id="report-market"
+            className={isTabVisible('market') ? 'scroll-mt-24' : 'hidden print:block scroll-mt-24'}
+          >
             <Card
               title="Market Analysis & Sizing"
-              subtitle="Live market scale estimates and growth trajectories via Tavily"
+              subtitle="Real-world demand estimates and what each market metric means for your startup"
               icon={TrendingUp}
               iconClassName="text-emerald-600 bg-emerald-50 border-emerald-100"
             >
               <div className="space-y-6">
-                <p className="text-sm leading-relaxed text-slate-700">
+                <p className="text-sm leading-relaxed text-slate-700 break-words">
                   {report.market_research ||
                     report.market_analysis?.research_summary ||
                     'Qualitative market analysis indicates expanding demand.'}
@@ -332,13 +421,14 @@ export const ReportView = ({ report, onReset }) => {
                         <p className="text-[11px] font-bold uppercase tracking-wider opacity-75">
                           {metric.label}
                         </p>
+                        <p className="text-[11px] opacity-75 leading-snug">{metric.helper}</p>
                         {metric.info.headline && (
                           <p className="text-2xl font-extrabold tracking-tight tabular-nums">
                             {metric.info.headline}
                           </p>
                         )}
                         {metric.info.detail && (
-                          <p className="text-xs sm:text-sm leading-relaxed opacity-90">
+                          <p className="text-xs sm:text-sm leading-relaxed opacity-90 break-words">
                             {metric.info.detail}
                           </p>
                         )}
@@ -349,7 +439,7 @@ export const ReportView = ({ report, onReset }) => {
 
                 <div className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-4 space-y-2.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Dominant Market Trends
+                    Key Market Trends Driving Adoption
                   </h4>
                   <ul className="text-sm text-slate-700 space-y-2 list-disc pl-5">
                     {(report.market_trends ||
@@ -358,7 +448,7 @@ export const ReportView = ({ report, onReset }) => {
                         'Shift toward automated personalized intelligence.',
                         'Demand for transparent benchmarking.',
                       ]).map((trend, idx) => (
-                      <li key={idx} className="leading-relaxed">
+                      <li key={idx} className="leading-relaxed break-words">
                         {trend}
                       </li>
                     ))}
@@ -369,7 +459,10 @@ export const ReportView = ({ report, onReset }) => {
           </div>
 
           {/* 3. COMPETITOR ANALYSIS */}
-          <div id="report-competitors" className="scroll-mt-24">
+          <div
+            id="report-competitors"
+            className={isTabVisible('market') ? 'scroll-mt-24' : 'hidden print:block scroll-mt-24'}
+          >
             <Card
               title="Competitor Analysis"
               subtitle="Grounded market competitors, side-by-side matrix, market gaps & moats"
@@ -437,7 +530,10 @@ export const ReportView = ({ report, onReset }) => {
           </div>
 
           {/* 4. SWOT ANALYSIS (2x2 Grid) */}
-          <div id="report-swot" className="scroll-mt-24">
+          <div
+            id="report-swot"
+            className={isTabVisible('strategy') ? 'scroll-mt-24' : 'hidden print:block scroll-mt-24'}
+          >
             <Card
               title="SWOT Analysis"
               subtitle="Clean 2×2 internal and external strategic matrix"
@@ -501,7 +597,10 @@ export const ReportView = ({ report, onReset }) => {
           </div>
 
           {/* 5. RECOMMENDATIONS */}
-          <div id="report-recommendations" className="scroll-mt-24">
+          <div
+            id="report-recommendations"
+            className={isTabVisible('strategy') ? 'scroll-mt-24' : 'hidden print:block scroll-mt-24'}
+          >
             <Card
               title="Strategic Recommendations"
               subtitle="Actionable next steps & execution milestones"
@@ -532,18 +631,25 @@ export const ReportView = ({ report, onReset }) => {
             </Card>
           </div>
 
-          {/* 6. RISK ASSESSMENT & OPPORTUNITIES */}
-          <div id="report-risks" className="grid grid-cols-1 md:grid-cols-2 gap-6 scroll-mt-24">
+          {/* 6. RISK ASSESSMENT & UNIQUE GROWTH OPPORTUNITIES */}
+          <div
+            id="report-risks"
+            className={
+              isTabVisible('strategy')
+                ? `grid grid-cols-1 ${uniqueGrowthOpportunities.length > 0 ? 'md:grid-cols-2' : ''} gap-6 scroll-mt-24`
+                : `hidden print:grid print:grid-cols-1 ${uniqueGrowthOpportunities.length > 0 ? 'md:grid-cols-2' : ''} gap-6 scroll-mt-24`
+            }
+          >
             <Card
               title="Risk Assessment"
-              subtitle="Execution hurdles and competitive vulnerabilities"
+              subtitle="Execution hurdles, market threats, and competitive vulnerabilities"
               icon={ShieldAlert}
               iconClassName="text-rose-600 bg-rose-50 border-rose-100"
             >
               <ul className="text-sm text-slate-700 space-y-2.5 list-disc pl-4">
                 {(report.risks || report.potential_risks || report.business_risks || []).map(
                   (risk, idx) => (
-                    <li key={idx} className="leading-relaxed">
+                    <li key={idx} className="leading-relaxed break-words">
                       {risk}
                     </li>
                   )
@@ -551,39 +657,49 @@ export const ReportView = ({ report, onReset }) => {
               </ul>
             </Card>
 
-            <Card
-              title="Growth Opportunities"
-              subtitle="Scalability vectors and market expansion paths"
-              icon={Rocket}
-              iconClassName="text-blue-600 bg-blue-50 border-blue-100"
-            >
-              <ul className="text-sm text-slate-700 space-y-2.5 list-disc pl-4">
-                {(
-                  report.opportunities ||
-                  report.business_opportunities ||
-                  report.growth_opportunities ||
-                  []
-                ).map((opp, idx) => (
-                  <li key={idx} className="leading-relaxed">
-                    {opp}
-                  </li>
-                ))}
-              </ul>
-            </Card>
+            {uniqueGrowthOpportunities.length > 0 && (
+              <Card
+                title="Additional Growth Opportunities"
+                subtitle="Expansion paths beyond core SWOT opportunities"
+                icon={Rocket}
+                iconClassName="text-blue-600 bg-blue-50 border-blue-100"
+              >
+                <ul className="text-sm text-slate-700 space-y-2.5 list-disc pl-4">
+                  {uniqueGrowthOpportunities.map((opp, idx) => (
+                    <li key={idx} className="leading-relaxed break-words">
+                      {opp}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
           </div>
 
           {/* 7. MVP FEATURE ROADMAP */}
-          <div id="report-mvp" className="scroll-mt-24">
+          <div
+            id="report-mvp"
+            className={isTabVisible('mvp') ? 'scroll-mt-24' : 'hidden print:block scroll-mt-24'}
+          >
             <MVPSection mvp={report.mvp_recommendations} />
           </div>
 
           {/* 8. GO-TO-MARKET STRATEGY */}
-          <div id="report-gtm" className="scroll-mt-24">
+          <div
+            id="report-gtm"
+            className={isTabVisible('gtm') ? 'scroll-mt-24' : 'hidden print:block scroll-mt-24'}
+          >
             <GoToMarketSection gtm={report.gtm_strategy} />
           </div>
 
           {/* 9. OVERALL SCORE & CONCLUSION */}
-          <div id="report-conclusion" className="space-y-6 scroll-mt-24">
+          <div
+            id="report-conclusion"
+            className={
+              isTabVisible('overview')
+                ? 'space-y-6 scroll-mt-24'
+                : 'hidden print:block space-y-6 scroll-mt-24'
+            }
+          >
             <Card
               title="Overall Score Breakdown"
               subtitle="Quantitative evaluation indices (0–100 scale)"
@@ -646,7 +762,10 @@ export const ReportView = ({ report, onReset }) => {
           </div>
 
           {/* 10. ASK YOUR STARTUP ADVISOR */}
-          <div id="report-advisor" className="scroll-mt-24">
+          <div
+            id="report-advisor"
+            className={isTabVisible('advisor') ? 'scroll-mt-24' : 'hidden print:block scroll-mt-24'}
+          >
             <AdvisorPanel report={report} />
           </div>
         </div>

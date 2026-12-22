@@ -18,8 +18,9 @@ export const REPORT_SECTIONS = [
  * Isolated sticky navigation component managing scroll-spy state locally
  * so scroll events do not trigger re-renders of the entire report body.
  */
-export const ReportNavigation = ({ variant = 'desktop' }) => {
-  const [activeSection, setActiveSection] = useState('report-overview');
+export const ReportNavigation = ({ variant = 'desktop', activeSectionId, onSelectSection }) => {
+  const [scrollSection, setScrollSection] = useState('report-overview');
+  const activeSection = activeSectionId || scrollSection;
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -28,7 +29,7 @@ export const ReportNavigation = ({ variant = 'desktop' }) => {
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible.length > 0) {
-          setActiveSection(visible[0].target.id);
+          setScrollSection(visible[0].target.id);
         }
       },
       { rootMargin: '-20% 0px -65% 0px', threshold: 0.05 }
@@ -43,10 +44,14 @@ export const ReportNavigation = ({ variant = 'desktop' }) => {
   }, []);
 
   const scrollToSection = (id) => {
-    setActiveSection(id);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setScrollSection(id);
+    if (onSelectSection) {
+      onSelectSection(id);
+    } else {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
   };
 

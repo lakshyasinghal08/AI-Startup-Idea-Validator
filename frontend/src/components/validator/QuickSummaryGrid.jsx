@@ -22,13 +22,9 @@ export const QuickSummaryGrid = React.memo(({ report }) => {
   const riskLevel =
     riskCount >= 4 ? 'Elevated' : feasibility >= 80 ? 'Manageable' : 'Moderate';
   const rawTimeline = report.mvp_recommendations?.estimated_mvp_timeline;
-  const conciseTimeline =
-    typeof rawTimeline === 'string' && rawTimeline.trim()
-      ? rawTimeline.trim().split(/[.(]/)[0].trim()
-      : '';
   const timeToMarket =
-    conciseTimeline && conciseTimeline.length <= 28
-      ? conciseTimeline
+    typeof rawTimeline === 'string' && rawTimeline.trim()
+      ? rawTimeline.trim()
       : feasibility >= 82
         ? '60–90 Days (MVP)'
         : '90–120 Days';
@@ -114,10 +110,10 @@ export const QuickSummaryGrid = React.memo(({ report }) => {
               </span>
             </div>
             <div>
-              <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-1 tabular-nums">
+              <p className="text-sm sm:text-base font-bold text-slate-900 leading-snug break-words tabular-nums">
                 {item.value}
               </p>
-              <p className="text-[11px] text-slate-500 mt-0.5 leading-tight line-clamp-1">
+              <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed break-words">
                 {item.sub}
               </p>
             </div>

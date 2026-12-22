@@ -124,19 +124,19 @@ class ReportAgent:
 
         if search_snippets and len(search_snippets) > 0:
             raw_snippet = " ".join(str(search_snippets[0].get("content", "")).split())
-            snippet_excerpt = (
-                raw_snippet[:220].rsplit(" ", 1)[0].rstrip(".,;:") + "..."
-                if len(raw_snippet) > 220
-                else raw_snippet
-            )
-            parts = [f"Live web market intelligence highlights active demand across {industry}."]
-            if market_size_str or growth_str:
-                scale_bits = [b for b in (market_size_str, growth_str) if b]
-                parts.append(f"Observed market trajectory: {' | '.join(scale_bits)}.")
+            parts = [f"External market research confirms active demand across the {industry} sector."]
+            if market_size_str and growth_str:
+                parts.append(
+                    f"Available market estimates place total demand around {market_size_str}, growing at {growth_str}."
+                )
+            elif market_size_str:
+                parts.append(f"Available market estimates place total demand around {market_size_str}.")
+            elif growth_str:
+                parts.append(f"Projected category growth rate is {growth_str}.")
             if drivers_str:
-                parts.append(f"Key demand drivers: {drivers_str}.")
-            if snippet_excerpt:
-                parts.append(f'Primary source signal: "{snippet_excerpt}"')
+                parts.append(f"Adoption is primarily driven by {drivers_str}.")
+            if raw_snippet:
+                parts.append(f'Supporting research excerpt: "{raw_snippet}"')
             market_research = " ".join(parts)
         else:
             market_research = (
@@ -181,10 +181,10 @@ class ReportAgent:
                     rec_list.append(f"Risk Mitigation: {mitigation.strip()}")
 
         rec_list.extend([
-            f"Phase 1 (Days 1-30): Conduct 25 focused user discovery sessions with {customers} to validate willingness-to-pay.",
-            f"Phase 2 (Days 31-60): Deploy a lean prototype resolving the core friction point ({problem[:80]}...).",
-            "Phase 3 (Days 61-90): Secure 3 reference pilot customer agreements to document verifiable success benchmarks.",
-            "Phase 4 (Ongoing): Build defensible telemetry and feedback loops to maximize retention and lower CAC.",
+            f"Phase 1 (Days 1-30): Interview at least 25 target users ({customers}) to confirm urgency and willingness to pay before building at scale.",
+            f"Phase 2 (Days 31-60): Launch a focused prototype specifically designed to solve the core problem: {problem}",
+            "Phase 3 (Days 61-90): Run structured pilot programs with 3 early-adopter customers and measure repeat usage and time saved.",
+            "Phase 4 (Ongoing): Track user retention, referral rate, and customer acquisition cost to ensure sustainable unit economics.",
         ])
 
         recommendations = rec_list[:4]
@@ -320,38 +320,30 @@ class ReportAgent:
         # 16 Required Sections:
         # 1. Executive Summary
         executive_summary = (
-            f"Executive Validation Dossier for '{name}': The proposed venture demonstrates a compelling commercial profile "
-            f"with an overall validation rating of {overall_score}/100. Operating in the {industry} sector, the concept directly "
-            f"addresses urgent customer pain points among {customers}. Favorable tailwinds and a defensible "
-            f"{business_model} foundation position this venture for rapid beachhead capture."
+            f"'{name}' scores {overall_score}/100 in overall startup viability within the {industry} sector. "
+            f"The business targets {customers} by solving a clear customer need ({problem}) through a {business_model} approach. "
+            f"Overall commercial readiness depends on delivering measurable value quickly and carving out a distinct position against existing alternatives."
         )
 
         # 2. Startup Overview
         startup_overview = (
-            f"'{name}' is an innovative venture positioned within the {industry} market. Its core mandate is "
-            f"to deliver '{value_prop}' through a modern {business_model} delivery mechanism. The venture prioritizes "
-            f"high-velocity user onboarding and measurable outcome delivery for {customers}."
+            f"'{name}' operates in the {industry} industry with a focus on {value_prop}. "
+            f"Using a {business_model} business model, the product is built to help {customers} achieve better outcomes with less manual effort."
         )
 
         # 3. Problem Statement
         problem_statement = (
-            f"Current market actors face significant friction: {problem} Today, target users must rely on fragmented, "
-            f"prohibitively expensive legacy tools or labor-intensive manual methods that fail to provide real-time, "
-            f"personalized guidance, leading to suboptimal outcomes and lost economic productivity."
+            f"{problem} Without a dedicated solution, {customers} often fall back on fragmented tools, spreadsheets, or manual workarounds that take too much time and yield inconsistent results."
         )
 
         # 4. Proposed Solution
         proposed_solution = (
-            f"To resolve this structural deficiency, '{name}' introduces: {solution} By orchestrating intelligent "
-            f"automation with domain-specific guardrails, the platform delivers 10x faster cycle times, lowers costs, "
-            f"and provides actionable, structured outputs tailored to individual user needs."
+            f"{solution} By structuring this workflow into a focused {business_model} product, '{name}' gives {customers} a faster, clearer, and more reliable way to get results."
         )
 
         # 5. Target Customers
         target_customers = (
-            f"The primary target market comprises {customers}. Initial beachhead segments include early-adopter "
-            f"individuals and high-urgency teams seeking rapid capability uplift, followed by secondary expansion into "
-            f"institutional and enterprise accounts seeking scalable, standardized solutions."
+            f"The core audience is {customers}. Early adoption is most likely among users experiencing this problem weekly who are ready to test a simpler, purpose-built alternative before expanding to broader institutional buyers."
         )
 
         # 16. Final Conclusion
@@ -364,10 +356,8 @@ class ReportAgent:
             swot_summary
             if swot_summary
             else (
-                f"Strategic Verdict: Highly Viable with Clear Execution Roadmap. '{name}' represents a compelling venture "
-                f"opportunity within the {industry} sector. It demonstrates authentic problem-solution alignment and defensible moats. "
-                f"By executing a disciplined, product-led go-to-market strategy, prioritizing customer retention over broad marketing spend, "
-                f"and leveraging {business_model} economics, the venture is well-positioned to achieve commercial sustainability."
+                f"'{name}' presents a viable opportunity in {industry} with clear alignment between the customer problem and proposed solution. "
+                f"Focus first on validating willingness to pay with a narrow group of early users, keeping scope lean, and refining the {business_model} pricing model based on pilot feedback."
             )
         )
 
