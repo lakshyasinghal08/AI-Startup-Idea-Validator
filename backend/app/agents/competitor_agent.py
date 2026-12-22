@@ -13,6 +13,7 @@ from typing import Any
 from app.core.logging import logger
 from app.prompt import COMPETITOR_ANALYSIS_PROMPT
 from app.services.llm_service import LLMService, llm_service
+from app.utils.validation import filter_competitor_entries, select_diverse_evidence
 
 
 class CompetitorAgent:
@@ -67,31 +68,13 @@ class CompetitorAgent:
                 "search_snippets must be a list or dictionary."
             )
 
-        # Prepare relevant search evidence
-        evidence = []
-
-        for snippet in search_snippets:
-            if not isinstance(snippet, dict):
-                continue
-
-            title = snippet.get("title", "")
-            url = snippet.get("url", "")
-            content = snippet.get("content", "")
-
-            if not isinstance(content, str):
-                continue
-
-            if title and url and content:
-                evidence.append({
-                    "title": str(title),
-                    "url": str(url),
-                    "content": str(content)[:600],
-                    "score": snippet.get("score", 0.0),
-                })
-
-        # Keep top 6 most relevant evidence items to stay under Groq's 8,000 TPM ceiling
-        if evidence:
-            evidence = sorted(evidence, key=lambda x: x.get("score", 0.0), reverse=True)[:6]
+        # Prepare diverse multi-domain search evidence while staying under token budget
+        evidence, _ = select_diverse_evidence(
+            search_snippets,
+            max_items=8,
+            max_per_domain=2,
+            content_limit=650,
+        )
 
         if not evidence:
             logger.warning(
@@ -106,8 +89,10 @@ class CompetitorAgent:
                 "industry": market_data.get("industry", industry),
                 "market_size": market_data.get("market_size", ""),
                 "growth_rate": market_data.get("growth_rate") or market_data.get("cagr", ""),
-                "trends": market_data.get("trends", [])[:5],
-                "opportunities": market_data.get("opportunities", [])[:5],
+                "competition_level": market_data.get("competition_level", ""),
+                "entry_barriers": (market_data.get("entry_barriers") or [])[:3],
+                "trends": market_data.get("trends", [])[:4],
+                "opportunities": market_data.get("opportunities", [])[:4],
             }
             market_context_block = (
                 "\nMARKET ANALYSIS CONTEXT:\n"
@@ -144,18 +129,19 @@ INSTRUCTIONS:
         if not isinstance(result, dict):
             raise TypeError("Competitor analysis returned an invalid response from LLM.")
 
-        # Standardize competitor output structure
-        direct_competitors = result.get("direct_competitors") or []
-        if not isinstance(direct_competitors, list):
-            direct_competitors = []
-
-        indirect_competitors = result.get("indirect_competitors") or []
-        if not isinstance(indirect_competitors, list):
-            indirect_competitors = []
-
-        competitors_list = result.get("competitors") or []
-        if not isinstance(competitors_list, list):
-            competitors_list = []
+        # Standardize competitor output structure & remove self-references/duplicates
+        direct_competitors = filter_competitor_entries(
+            result.get("direct_competitors") or [],
+            startup_name=startup_name,
+        )
+        indirect_competitors = filter_competitor_entries(
+            result.get("indirect_competitors") or [],
+            startup_name=startup_name,
+        )
+        competitors_list = filter_competitor_entries(
+            result.get("competitors") or [],
+            startup_name=startup_name,
+        )
 
         # If competitors list is populated but direct_competitors is empty, populate direct_competitors
         if not direct_competitors and competitors_list:

@@ -15,6 +15,7 @@ from app.core.logging import logger
 from app.prompt import MARKET_ANALYSIS_PROMPT
 from app.services.llm_service import LLMService, llm_service
 from app.utils.helpers import clean_unique_strings
+from app.utils.validation import select_diverse_evidence
 
 
 class MarketAgent:
@@ -115,31 +116,13 @@ class MarketAgent:
         elif isinstance(search_snippets, list):
             raw_snippets = search_snippets
 
-        # Prepare relevant search evidence
-        evidence: list[dict[str, Any]] = []
-        source_urls: list[str] = []
-        for snippet in raw_snippets:
-            if not isinstance(snippet, dict):
-                continue
-
-            title = snippet.get("title", "")
-            url = snippet.get("url", "")
-            content = snippet.get("content", "")
-
-            if title and url and content:
-                url_str = str(url)
-                evidence.append({
-                    "title": str(title),
-                    "url": url_str,
-                    "content": str(content)[:800],
-                    "score": snippet.get("score", 0.0),
-                })
-                if url_str not in source_urls:
-                    source_urls.append(url_str)
-
-        # Keep top 6 most relevant evidence items to preserve token budget
-        if evidence:
-            evidence = sorted(evidence, key=lambda x: x.get("score", 0.0), reverse=True)[:6]
+        # Prepare diverse multi-domain search evidence while preserving token budget
+        evidence, source_urls = select_diverse_evidence(
+            raw_snippets,
+            max_items=8,
+            max_per_domain=2,
+            content_limit=750,
+        )
 
         if not evidence:
             logger.warning("[MarketAgent] No search evidence available for market analysis.")
@@ -228,10 +211,16 @@ If specific sizing figures are unavailable, state 'Quantitative sizing data not 
             else f"Demand in {m_industry} driven by emerging market needs and transition to automated solutions."
         )
 
+        entry_barriers = self._normalize_list(result.get("entry_barriers"))
+        competition_level = str(result.get("competition_level") or "Moderate").strip()
+        market_maturity = str(result.get("market_maturity") or "Growing").strip()
+
         standardized_output = {
             "industry": m_industry,
             "market_size": market_size,
             "growth_rate": growth_rate,
+            "competition_level": competition_level,
+            "market_maturity": market_maturity,
             "customer_segments": customer_segments,
             "target_segments": self._normalize_list(
                 result.get("target_segments"), fallback=customer_segments
@@ -240,6 +229,7 @@ If specific sizing figures are unavailable, state 'Quantitative sizing data not 
             "trends": trends,
             "opportunities": opportunities,
             "challenges": challenges,
+            "entry_barriers": entry_barriers,
             "demand_indicators": demand_indicators,
             "source_urls": result.get("source_urls") or source_urls,
             # Backwards compatibility for Milestone 1:

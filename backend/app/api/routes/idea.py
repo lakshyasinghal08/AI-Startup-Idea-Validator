@@ -135,6 +135,8 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         market_data=market_data,
         competitor_data=competitor_data,
         swot_data=swot_data,
+        mvp_data=mvp_data,
+        gtm_data=gtm_data,
     )
 
     # Build Pydantic Response Models

@@ -94,7 +94,7 @@ def summarize_idea_context(
         or extracted_idea.get("title")
         or default_title
     ).strip()
-    return {
+    summary: dict[str, str] = {
         "startup_name": title or default_title,
         "industry": str(extracted_idea.get("industry") or "Technology & Services"),
         "problem_statement": str(
@@ -115,6 +115,14 @@ def summarize_idea_context(
         "business_model": str(extracted_idea.get("business_model") or ""),
         "value_proposition": str(extracted_idea.get("value_proposition") or ""),
     }
+    raw_keywords = extracted_idea.get("search_keywords")
+    if isinstance(raw_keywords, list):
+        clean_kw = [str(k).strip() for k in raw_keywords if str(k).strip()][:5]
+        if clean_kw:
+            summary["search_keywords"] = ", ".join(clean_kw)
+    elif isinstance(raw_keywords, str) and raw_keywords.strip():
+        summary["search_keywords"] = raw_keywords.strip()
+    return summary
 
 
 def _trim_text(value: Any, limit: int = 160) -> str:
@@ -184,16 +192,19 @@ def summarize_market_context(market_data: dict[str, Any] | None) -> dict[str, An
 
     summary = {
         "industry": _trim_text(market_data.get("industry", ""), 100),
-        "market_size": _trim_text(market_data.get("market_size", ""), 160),
-        "growth_rate": _trim_text(market_data.get("growth_rate") or market_data.get("cagr", ""), 120),
-        "tam": _trim_text(market_data.get("tam", ""), 120),
-        "sam": _trim_text(market_data.get("sam", ""), 120),
-        "som": _trim_text(market_data.get("som", ""), 120),
-        "customer_segments": _trim_list(market_data.get("customer_segments"), 3, 120),
-        "trends": _trim_list(market_data.get("trends"), 3, 130),
-        "opportunities": _trim_list(market_data.get("opportunities"), 3, 130),
-        "challenges": _trim_list(market_data.get("challenges"), 3, 130),
-        "demand_drivers": _trim_text(market_data.get("demand_drivers", ""), 180),
+        "market_size": _trim_text(market_data.get("market_size", ""), 200),
+        "growth_rate": _trim_text(market_data.get("growth_rate") or market_data.get("cagr", ""), 140),
+        "tam": _trim_text(market_data.get("tam", ""), 140),
+        "sam": _trim_text(market_data.get("sam", ""), 140),
+        "som": _trim_text(market_data.get("som", ""), 140),
+        "competition_level": _trim_text(market_data.get("competition_level", ""), 60),
+        "market_maturity": _trim_text(market_data.get("market_maturity", ""), 60),
+        "customer_segments": _trim_list(market_data.get("customer_segments"), 4, 140),
+        "trends": _trim_list(market_data.get("trends"), 4, 150),
+        "opportunities": _trim_list(market_data.get("opportunities"), 4, 150),
+        "challenges": _trim_list(market_data.get("challenges"), 4, 150),
+        "entry_barriers": _trim_list(market_data.get("entry_barriers"), 3, 140),
+        "demand_drivers": _trim_text(market_data.get("demand_drivers", ""), 220),
     }
     if market_data.get("market_demand_score") is not None:
         summary["market_demand_score"] = market_data.get("market_demand_score")
@@ -208,29 +219,54 @@ def summarize_competitor_context(
         return {"status": "Competitor analysis data not available."}
 
     direct_summary: list[dict[str, Any]] = []
-    for comp in (competitor_data.get("direct_competitors") or [])[:4]:
+    for comp in (competitor_data.get("direct_competitors") or [])[:5]:
         if isinstance(comp, dict):
             direct_summary.append({
                 "name": _trim_text(comp.get("name", ""), 80),
-                "offering": _trim_text(comp.get("offering", ""), 120),
-                "pricing": _trim_text(comp.get("pricing", ""), 90),
-                "market_position": _trim_text(comp.get("market_position", ""), 100),
-                "strengths": _trim_list(comp.get("strengths"), 2, 110),
-                "weaknesses": _trim_list(comp.get("weaknesses"), 2, 110),
+                "offering": _trim_text(comp.get("offering", ""), 150),
+                "target_market": _trim_text(comp.get("target_market", ""), 110),
+                "pricing": _trim_text(comp.get("pricing", ""), 120),
+                "market_position": _trim_text(comp.get("market_position", ""), 110),
+                "strengths": _trim_list(comp.get("strengths"), 3, 130),
+                "weaknesses": _trim_list(comp.get("weaknesses"), 3, 130),
             })
         elif isinstance(comp, str) and comp.strip():
             direct_summary.append({"name": _trim_text(comp, 80)})
 
+    indirect_summary: list[str] = []
+    for ind_comp in (competitor_data.get("indirect_competitors") or [])[:4]:
+        if isinstance(ind_comp, dict) and ind_comp.get("name"):
+            offering = _trim_text(ind_comp.get("offering", ""), 90)
+            label = f"{ind_comp['name']}: {offering}" if offering else str(ind_comp["name"])
+            indirect_summary.append(_trim_text(label, 140))
+        elif isinstance(ind_comp, str) and ind_comp.strip():
+            indirect_summary.append(_trim_text(ind_comp, 140))
+
+    raw_gaps = competitor_data.get("market_gaps") or []
+    gap_strings: list[str] = []
+    if isinstance(raw_gaps, list):
+        for g in raw_gaps[:4]:
+            if isinstance(g, dict):
+                text = g.get("gap") or g.get("opportunity") or g.get("unmet_customer_need") or ""
+                if text:
+                    gap_strings.append(_trim_text(text, 150))
+            elif isinstance(g, str) and g.strip():
+                gap_strings.append(_trim_text(g, 150))
+
     return {
         "direct_competitors": direct_summary,
-        "indirect_competitors": _trim_list(competitor_data.get("indirect_competitors"), 3, 120),
-        "market_gaps": _trim_list(competitor_data.get("market_gaps"), 3, 120),
-        "market_gap": _trim_text(competitor_data.get("market_gap", ""), 160),
-        "competitive_risks": _trim_list(competitor_data.get("risks"), 3, 120),
-        "unique_opportunities": _trim_list(competitor_data.get("unique_opportunities"), 3, 120),
-        "defensive_moats": _trim_list(competitor_data.get("defensive_moats"), 3, 120),
-        "recommendation": _trim_text(competitor_data.get("recommendation", ""), 160),
-        "comparison_summary": _trim_text(competitor_data.get("comparison_summary", ""), 200),
+        "indirect_competitors": indirect_summary,
+        "market_gaps": gap_strings,
+        "market_gap": _trim_text(competitor_data.get("market_gap", ""), 200),
+        "competitive_risks": _trim_list(competitor_data.get("risks") or competitor_data.get("competitive_risks"), 4, 140),
+        "unique_opportunities": _trim_list(
+            competitor_data.get("unique_opportunities") or competitor_data.get("differentiation_opportunities"),
+            4,
+            140,
+        ),
+        "defensive_moats": _trim_list(competitor_data.get("defensive_moats"), 4, 140),
+        "recommendation": _trim_text(competitor_data.get("recommendation", ""), 200),
+        "comparison_summary": _trim_text(competitor_data.get("comparison_summary", ""), 240),
     }
 
 

@@ -176,7 +176,7 @@ class ValidationOrchestrator:
             or "Automated, scalable intelligence for higher productivity."
         )
 
-        return {
+        result: dict[str, Any] = {
             "original_idea": raw_idea,
             "startup_name": startup_name,
             "industry": industry,
@@ -186,6 +186,10 @@ class ValidationOrchestrator:
             "business_model": business_model,
             "value_proposition": value_proposition,
         }
+        raw_keywords = extracted.get("search_keywords")
+        if isinstance(raw_keywords, list) and raw_keywords:
+            result["search_keywords"] = [str(k).strip() for k in raw_keywords if str(k).strip()][:5]
+        return result
 
     def _execute_stage(
         self,
