@@ -57,10 +57,10 @@ export const CompetitorComparisonTable = React.memo(({ competitors }) => {
                   <td className="px-4 py-3.5 text-slate-600 text-xs max-w-[180px]">
                     {pricing}
                   </td>
-                  <td className="px-4 py-3.5 text-xs text-emerald-900">
+                  <td className="px-4 py-3.5 text-xs text-emerald-900 align-top">
                     {strengthsList.length > 0 ? (
                       <ul className="list-disc pl-4 space-y-1">
-                        {strengthsList.slice(0, 2).map((s, sIdx) => (
+                        {strengthsList.map((s, sIdx) => (
                           <li key={sIdx}>{s}</li>
                         ))}
                       </ul>
@@ -68,10 +68,10 @@ export const CompetitorComparisonTable = React.memo(({ competitors }) => {
                       <span className="text-slate-400">Not listed</span>
                     )}
                   </td>
-                  <td className="px-4 py-3.5 text-xs text-amber-900">
+                  <td className="px-4 py-3.5 text-xs text-amber-900 align-top">
                     {weaknessesList.length > 0 ? (
                       <ul className="list-disc pl-4 space-y-1">
-                        {weaknessesList.slice(0, 2).map((w, wIdx) => (
+                        {weaknessesList.map((w, wIdx) => (
                           <li key={wIdx}>{w}</li>
                         ))}
                       </ul>

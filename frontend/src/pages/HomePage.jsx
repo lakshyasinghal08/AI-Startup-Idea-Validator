@@ -92,7 +92,7 @@ export const HomePage = () => {
         <div className="max-w-4xl mx-auto text-center space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-slate-700 text-xs font-medium">
             <Sparkles className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
-            <span>Infosys Springboard 7.0 &bull; Powered by Groq LPU & Tavily Search</span>
+            <span>Evidence-Grounded Venture Strategy Workspace</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-slate-900 leading-[1.12]">
@@ -101,8 +101,8 @@ export const HomePage = () => {
           </h1>
 
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Turn a raw concept into an evidence-grounded AI strategy dashboard in seconds. Benchmark real
-            competitors, evaluate TAM/SAM/SOM sizing, and uncover defensible market gaps.
+            Turn a plain-English idea into an investor-grade 14-section dossier: real competitors,
+            grounded market sizing, prioritized actions, MVP scope, and Go-To-Market playbook.
           </p>
         </div>
 
@@ -115,6 +115,58 @@ export const HomePage = () => {
             compact
           />
           <WritingTipsCard compact />
+        </div>
+      </section>
+
+      {/* Sample Report Preview */}
+      <section className="max-w-5xl mx-auto space-y-4">
+        <div className="text-center space-y-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-700">
+            Example Output Preview
+          </p>
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            From Raw Idea to Actionable Executive Dossier
+          </h2>
+        </div>
+
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+            <div>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                Sample Report &bull; Healthcare SaaS
+              </p>
+              <h3 className="text-lg font-bold text-slate-900">ClinicTriage AI</h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                Verdict: Proceed
+              </span>
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                Viability: 86/100
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1">
+              <p className="font-bold uppercase tracking-wider text-slate-500">Market &amp; Competitors</p>
+              <p className="text-slate-800 leading-relaxed">
+                $7.8B category &bull; 15.2% CAGR. Outperforms $350/mo legacy portals on self-serve speed.
+              </p>
+            </div>
+            <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-3.5 space-y-1">
+              <p className="font-bold uppercase tracking-wider text-blue-800">P0 First Priority</p>
+              <p className="text-slate-800 leading-relaxed">
+                Launch Guided CSV Intake Importer in 3 weeks to eliminate clinic onboarding friction.
+              </p>
+            </div>
+            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 space-y-1">
+              <p className="font-bold uppercase tracking-wider text-emerald-800">Next 7-Day Action</p>
+              <p className="text-slate-800 leading-relaxed">
+                Interview 10 outpatient clinic managers and validate $149/mo pilot tier acceptance.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 

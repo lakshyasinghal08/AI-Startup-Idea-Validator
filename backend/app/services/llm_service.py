@@ -535,16 +535,22 @@ class LLMService:
 
         parsed = self.generate_structured_json_sync(system_prompt, user_prompt, temperature=0.2, max_tokens=1000)
 
-        startup_name = parsed.get("startup_name") or "Startup Venture"
-        industry = parsed.get("industry") or "Technology & Services"
-        problem = parsed.get("problem") or parsed.get("problem_statement") or raw_idea[:100]
-        solution = parsed.get("solution") or parsed.get("proposed_solution") or raw_idea[:100]
-        target_users = parsed.get("target_users") or parsed.get("target_customers") or "Target users"
-        business_model = parsed.get("business_model") or "SaaS Subscription"
-        value_prop = parsed.get("value_proposition") or parsed.get("key_value_proposition") or ""
+        startup_name = str(parsed.get("startup_name") or "Startup Venture").strip().rstrip(".")
+        industry = str(parsed.get("industry") or "Technology & Services").strip()
+        problem = str(parsed.get("problem") or parsed.get("problem_statement") or raw_idea[:180]).strip()
+        solution = str(parsed.get("solution") or parsed.get("proposed_solution") or raw_idea[:180]).strip()
+        target_users = str(parsed.get("target_users") or parsed.get("target_customers") or "Target users").strip()
+        business_model = str(parsed.get("business_model") or "SaaS Subscription").strip()
+        value_prop = str(parsed.get("value_proposition") or parsed.get("key_value_proposition") or "").strip()
+        raw_keywords = parsed.get("search_keywords")
+        search_keywords = (
+            [str(kw).strip() for kw in raw_keywords if str(kw).strip()][:5]
+            if isinstance(raw_keywords, list)
+            else []
+        )
 
-        return {
-            "startup_name": startup_name,
+        extracted_dict: dict[str, Any] = {
+            "startup_name": startup_name or "Startup Venture",
             "industry": industry,
             "problem": problem,
             "solution": solution,
@@ -557,6 +563,10 @@ class LLMService:
             "target_customers": target_users,
             "key_value_proposition": value_prop,
         }
+        if search_keywords:
+            extracted_dict["search_keywords"] = search_keywords
+
+        return extracted_dict
 
     def synthesize_consulting_report(
         self,

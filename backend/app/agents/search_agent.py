@@ -16,11 +16,13 @@ from app.services.tavily_service import (
     TavilySearchService,
     tavily_service,
 )
+from app.utils.validation import extract_domain, extract_search_keywords
 
 
 class SearchAgent:
     """
-    Agent responsible for collecting live market intelligence through Tavily.
+    Agent responsible for collecting live, multi-angle market intelligence
+    (competitors, pricing, market sizing/trends, and adoption barriers) via Tavily.
     """
 
     def __init__(self, service: TavilySearchService | None = None):
@@ -31,24 +33,42 @@ class SearchAgent:
         startup_name: str,
         industry: str,
         problem_or_solution: str,
+        target_customers: str = "",
+        search_keywords: list[str] | None = None,
     ) -> list[str]:
         """
-        Generate targeted queries covering core market research areas:
-        1. Direct and indirect competitors & existing solutions.
-        2. Market size, growth trajectory & industry trends.
-        3. Target customer pain points & unmet demand.
+        Generate 4 targeted, non-overlapping search queries covering:
+        1. Direct & indirect competitors and software alternatives.
+        2. Competitor pricing tiers and monetization benchmarks.
+        3. Market size, CAGR growth trajectory, and industry trends.
+        4. Customer pain points, technology workflows, and adoption/entry barriers.
         """
-        clean_problem = problem_or_solution.strip()[:100]
+        keyword_seed = " ".join(str(k).strip() for k in (search_keywords or []) if str(k).strip())
+        core_phrase = extract_search_keywords(
+            keyword_seed or problem_or_solution,
+            max_terms=6,
+        )
+        if not core_phrase:
+            core_phrase = problem_or_solution.strip()[:80]
 
-        # Use problem/solution keywords rather than self-referential placeholder name
-        comp_query = f"top {industry} {clean_problem} competitors existing platforms alternatives".strip()
+        customer_phrase = extract_search_keywords(target_customers, max_terms=4)
+        industry_clean = " ".join(industry.replace("&", " ").split())
 
-        queries = [
-            comp_query,
-            f"{industry} market size growth trends industry forecast".strip(),
-            f"{industry} {clean_problem} customer pain points market demand".strip(),
+        candidate_queries = [
+            f"top {industry_clean} {core_phrase} software competitors alternatives".strip(),
+            f"{industry_clean} {core_phrase} pricing plans subscription cost comparison".strip(),
+            f"{industry_clean} {core_phrase} market size CAGR growth forecast trends".strip(),
+            f"{industry_clean} {customer_phrase} {core_phrase} adoption challenges entry barriers".strip(),
         ]
 
+        # Deduplicate while preserving query diversity order
+        queries: list[str] = []
+        seen: set[str] = set()
+        for q in candidate_queries:
+            norm = " ".join(q.split())
+            if norm and norm.lower() not in seen:
+                seen.add(norm.lower())
+                queries.append(norm)
         return queries
 
     def execute(
@@ -65,6 +85,9 @@ class SearchAgent:
         if not self.search_service.is_configured():
             raise TavilyConfigurationError("TAVILY_API_KEY not configured.")
 
+        target_customers = ""
+        search_keywords: list[str] = []
+
         if isinstance(startup_name, dict):
             idea_dict = startup_name
             name = (
@@ -78,12 +101,20 @@ class SearchAgent:
                 or "Technology & Services"
             )
             prob = (
-                idea_dict.get("problem")
-                or idea_dict.get("problem_statement")
+                idea_dict.get("proposed_solution")
                 or idea_dict.get("solution")
-                or idea_dict.get("proposed_solution")
+                or idea_dict.get("problem_statement")
+                or idea_dict.get("problem")
                 or ""
             )
+            target_customers = str(
+                idea_dict.get("target_customers")
+                or idea_dict.get("target_users")
+                or ""
+            )
+            raw_kw = idea_dict.get("search_keywords")
+            if isinstance(raw_kw, list):
+                search_keywords = [str(k) for k in raw_kw if str(k).strip()]
         else:
             name = startup_name
             ind = industry or ""
@@ -102,10 +133,13 @@ class SearchAgent:
             str(name).strip(),
             str(ind).strip(),
             str(prob).strip(),
+            target_customers=target_customers,
+            search_keywords=search_keywords,
         )
 
         all_results: list[dict[str, Any]] = []
         seen_urls: set[str] = set()
+        domain_counts: dict[str, int] = {}
 
         def _run_single_search(query: str, q_idx: int) -> list[dict[str, Any]]:
             logger.info("[SearchAgent] Executing query %s/%s: %s", q_idx, len(queries), query)
@@ -131,7 +165,12 @@ class SearchAgent:
                         normalized_url = url.strip().rstrip("/").lower()
                         if normalized_url in seen_urls:
                             continue
+                        dom = extract_domain(url)
+                        if dom and domain_counts.get(dom, 0) >= 2:
+                            continue
                         seen_urls.add(normalized_url)
+                        if dom:
+                            domain_counts[dom] = domain_counts.get(dom, 0) + 1
                         all_results.append(result)
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("[SearchAgent] Error collecting query results: %s", exc)

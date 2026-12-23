@@ -14,7 +14,7 @@ export const ValidatorPage = () => {
   const [ideaText, setIdeaText] = useState(initialState.initialIdea || '');
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState(null);
-  const [error, setError] = useState(null);
+  const [errorInfo, setErrorInfo] = useState(null);
   const autoSubmittedRef = useRef(false);
 
   const runValidation = useCallback(async (textToValidate) => {
@@ -22,7 +22,7 @@ export const ValidatorPage = () => {
     if (!cleaned) return;
 
     setLoading(true);
-    setError(null);
+    setErrorInfo(null);
     setReport(null);
 
     try {
@@ -35,7 +35,20 @@ export const ValidatorPage = () => {
       }
     } catch (err) {
       console.error('Validation Error:', err);
-      setError(err.message || 'Validation request failed. Please check the backend connection.');
+      const category = err?.category || 'server';
+      const titleMap = {
+        timeout: 'Analysis Request Timed Out',
+        network: 'Connection to Backend Unavailable',
+        rate_limit: 'AI Rate Limit Reached',
+        validation: 'Please Refine Your Input',
+        server: 'Validation Request Could Not Complete',
+      };
+      setErrorInfo({
+        title: titleMap[category] || titleMap.server,
+        message:
+          err?.message || 'Validation request failed. Please check your input or backend connection.',
+        category,
+      });
     } finally {
       setLoading(false);
     }
@@ -55,7 +68,7 @@ export const ValidatorPage = () => {
 
   const handleReset = () => {
     setReport(null);
-    setError(null);
+    setErrorInfo(null);
   };
 
   return (
@@ -65,21 +78,20 @@ export const ValidatorPage = () => {
         <div className="space-y-3 text-center sm:text-left">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Multi-Agent Validation Engine</span>
+            <span>Evidence-Grounded Strategy Engine</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-bold text-slate-900 tracking-tight">
             Startup Idea Validator
           </h1>
           <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-            Submit your venture concept to trigger our 8-stage multi-agent pipeline: Idea, Tavily Search,
-            Market Sizing, Competitor Benchmarking, SWOT &amp; Risk Analysis, MVP Feature Roadmap,
-            Go-To-Market Strategy, and interactive Conversational Advisor Q&amp;A.
+            Turn your startup concept into an investor-grade 14-section dossier covering market sizing,
+            real competitors, business scorecard, prioritized next actions, MVP scope, and Go-To-Market plan.
           </p>
         </div>
       )}
 
       {/* Recoverable Error Banner */}
-      {error && (
+      {errorInfo && (
         <div
           role="alert"
           className="p-4 sm:p-5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
@@ -87,8 +99,8 @@ export const ValidatorPage = () => {
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
             <div className="space-y-1">
-              <p className="font-semibold text-red-900">Validation Request Failed</p>
-              <p className="text-xs sm:text-sm text-red-700 leading-relaxed">{error}</p>
+              <p className="font-semibold text-red-900">{errorInfo.title}</p>
+              <p className="text-xs sm:text-sm text-red-700 leading-relaxed">{errorInfo.message}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -104,7 +116,7 @@ export const ValidatorPage = () => {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setError(null)}
+              onClick={() => setErrorInfo(null)}
               aria-label="Dismiss error message"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />

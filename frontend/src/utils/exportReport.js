@@ -218,6 +218,54 @@ const formatGtmSection = (gtm) => {
   return lines.join('\n');
 };
 
+const formatDecisionSection = (decision) => {
+  if (!decision?.executive_decision) return '';
+  const exec = decision.executive_decision;
+  const lines = [
+    '## Executive Decision Brief',
+    `- **Verdict:** ${exec.verdict || 'N/A'} (${exec.verdict_confidence || 'Moderate'} Confidence)`,
+    exec.should_proceed_rationale || '',
+    '',
+  ];
+
+  if (Array.isArray(exec.top_three_priorities) && exec.top_three_priorities.length > 0) {
+    lines.push('### Top 3 Priorities', formatList(exec.top_three_priorities, '1.'), '');
+  }
+  if (Array.isArray(exec.immediate_next_actions) && exec.immediate_next_actions.length > 0) {
+    lines.push('### Immediate Next Actions', formatList(exec.immediate_next_actions), '');
+  }
+  if (exec.recommended_first_milestone) {
+    lines.push(`**Recommended First Milestone:** ${exec.recommended_first_milestone}`, '');
+  }
+  if (Array.isArray(exec.critical_assumptions_to_validate) && exec.critical_assumptions_to_validate.length > 0) {
+    lines.push('### Critical Assumptions to Validate', formatList(exec.critical_assumptions_to_validate), '');
+  }
+  if (Array.isArray(decision.business_scorecard) && decision.business_scorecard.length > 0) {
+    lines.push('### Business Scorecard');
+    decision.business_scorecard.forEach((s) => {
+      lines.push(`- **${s.dimension}:** ${s.rating} — ${s.explanation}`);
+    });
+    lines.push('');
+  }
+  if (Array.isArray(decision.prioritized_decisions) && decision.prioritized_decisions.length > 0) {
+    lines.push('### Prioritized Decision Matrix');
+    decision.prioritized_decisions.forEach((d) => {
+      lines.push(
+        `- **#${d.rank} [${d.priority}] ${d.recommendation}** | Evidence: ${d.evidence} | Impact: ${d.business_impact} | Risk: ${d.risk} | Confidence: ${d.confidence}`
+      );
+    });
+    lines.push('');
+  }
+  if (decision.consistency_report && Array.isArray(decision.consistency_report.issues) && decision.consistency_report.issues.length > 0) {
+    lines.push('### Cross-Agent Consistency Notes');
+    decision.consistency_report.issues.forEach((i) => {
+      lines.push(`- **${i.area} (${i.severity}):** ${i.conflict_description} -> *Resolution:* ${i.resolution}`);
+    });
+    lines.push('');
+  }
+  return lines.join('\n');
+};
+
 export const generateMarkdownReport = (report) => {
   if (!report) return '';
 
@@ -279,27 +327,99 @@ export const generateMarkdownReport = (report) => {
           .join('\n\n')
       : '- No direct competitors identified in current search evidence.';
 
+  const decision = report.strategic_decision;
+  const execDecision = decision?.executive_decision;
+  const verdict = execDecision?.verdict || (overall >= 80 ? 'Proceed' : 'Proceed with Caution');
+  const confidence = execDecision?.verdict_confidence || market.evidence_confidence || 'Moderate';
+  const generatedDate = new Date().toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  const scorecardLines =
+    Array.isArray(decision?.business_scorecard) && decision.business_scorecard.length > 0
+      ? decision.business_scorecard.map((s) => `- **${s.dimension}:** ${s.rating} (${s.tier_level}/5) — ${s.explanation}`).join('\n')
+      : `- **Overall Viability:** ${overall}/100 | Feasibility: ${feasibility}/100 | Demand: ${demand}/100 | Uniqueness: ${uniqueness}/100`;
+
+  const priorityLines =
+    Array.isArray(decision?.prioritized_decisions) && decision.prioritized_decisions.length > 0
+      ? decision.prioritized_decisions
+          .map(
+            (d) =>
+              `- **#${d.rank} [${d.priority}] ${d.recommendation}**\n  - Evidence: ${d.evidence}\n  - Business Impact: ${d.business_impact} | Difficulty: ${d.technical_complexity} | Time: ${d.time_to_build} | Risk: ${d.risk} | Confidence: ${d.confidence}`
+          )
+          .join('\n')
+      : formatList(recs, '1.');
+
+  const founder = decision?.founder_intelligence;
+  const investor = decision?.investor_intelligence;
+  const roadmapLines = [
+    `- **Next 7 Days:** ${founder?.highest_leverage_actions?.[0] || execDecision?.immediate_next_actions?.[0] || 'Validate buyer pain and pricing sensitivity.'}`,
+    `- **Next 30 Days:** ${founder?.fastest_validation || execDecision?.recommended_first_milestone || 'Build lean core loop and pilot with initial design partners.'}`,
+    `- **Next 90 Days:** ${founder?.early_traction || 'Convert beta cohort to paid recurring customers and validate retention.'}`,
+    `- **Future Growth:** ${investor?.growth_potential || opps[0] || 'Expand into adjacent buyer segments after unit economics hold.'}`,
+  ].join('\n');
+
+  const consistencyLines =
+    Array.isArray(decision?.consistency_report?.issues) && decision.consistency_report.issues.length > 0
+      ? [
+          '### Cross-Agent Consistency Notes',
+          ...decision.consistency_report.issues.map(
+            (i) => `- **${i.area} (${i.severity}):** ${i.conflict_description} -> *Guidance:* ${i.resolution}`
+          ),
+          '',
+        ].join('\n')
+      : '';
+
   return [
-    `# ${title} — Startup Validation Report`,
+    '# AI Startup Validator — Investor-Grade Strategy Dossier',
     '',
-    `**Report ID:** \`${report.id || 'N/A'}\` | **Industry:** ${report.industry || 'N/A'} | **Business Model:** ${report.business_model || 'N/A'}`,
+    '---',
+    `### ${title}`,
+    `- **Prepared By:** AI Startup Idea Validator (Multi-Agent Strategy Advisory)`,
+    `- **Industry:** ${report.industry || 'N/A'} | **Business Model:** ${report.business_model || 'N/A'}`,
+    `- **Report ID:** \`${report.id || 'N/A'}\` | **Date:** ${generatedDate} | **Version:** v1.0`,
+    `- **Strategic Verdict:** **${verdict}** (${confidence} Confidence) | **Overall Index:** ${overall}/100`,
+    '---',
     '',
-    '## Validation Scores',
-    `- **Overall Score:** ${overall} / 100`,
-    `- **Feasibility:** ${feasibility} / 100`,
-    `- **Market Demand:** ${demand} / 100`,
-    `- **Uniqueness:** ${uniqueness} / 100`,
+    '## Table of Contents',
+    '1. Executive Summary',
+    '2. Startup Overview',
+    '3. Opportunity Snapshot',
+    '4. Market Analysis',
+    '5. Competitor Intelligence',
+    '6. SWOT Analysis',
+    '7. Business Scorecard',
+    '8. MVP Roadmap',
+    '9. Go-To-Market Strategy',
+    '10. Risks & Critical Assumptions',
+    '11. Priority Action Plan',
+    '12. Next 7-30-90 Day Roadmap',
+    '13. Advisor Recommendations',
+    '14. Final Verdict',
     '',
-    '## Executive Summary',
-    report.executive_summary || report.summary || '',
+    '## 1. Executive Summary',
+    execDecision?.should_proceed_rationale || report.executive_summary || report.summary || '',
     '',
-    '## Overview & Problem-Solution Fit',
-    `- **Startup Overview:** ${report.startup_overview || report.idea_overview || ''}`,
+    `- **Biggest Opportunity:** ${execDecision?.top_opportunities?.[0] || opps[0] || marketGapText}`,
+    `- **Biggest Risk:** ${execDecision?.top_risks?.[0] || risks[0] || 'Execution risk'}`,
+    `- **Market Attractiveness:** ${market.cagr || market.tam || `${demand}/100 demand signal`}`,
+    `- **Recommended Next Action:** ${execDecision?.immediate_next_actions?.[0] || recs[0] || 'Validate with design partners'}`,
+    '',
+    '## 2. Startup Overview',
+    `- **Venture Summary:** ${report.startup_overview || report.idea_overview || ''}`,
     `- **Problem Statement:** ${report.problem_statement || ''}`,
     `- **Proposed Solution:** ${report.proposed_solution || ''}`,
     `- **Target Customers:** ${report.target_customers || ''}`,
     '',
-    '## Market Analysis',
+    '## 3. Opportunity Snapshot',
+    investor?.investment_readiness ? `- **Investor Readiness:** ${investor.investment_readiness}` : `- **Viability:** ${overall}/100`,
+    investor?.competitive_moat ? `- **Primary Moat:** ${investor.competitive_moat}` : null,
+    founder?.first_customer ? `- **First Customer Target:** ${founder.first_customer}` : null,
+    founder?.lowest_cost_mvp ? `- **Lowest-Cost MVP:** ${founder.lowest_cost_mvp}` : null,
+    '',
+    '## 4. Market Analysis',
     report.market_research || '',
     '',
     `- **TAM:** ${market.tam || 'N/A'}`,
@@ -310,15 +430,15 @@ export const generateMarkdownReport = (report) => {
     '### Key Market Trends',
     formatList(report.market_trends || market.trends || []),
     '',
-    '## Competitor Analysis',
+    '## 5. Competitor Intelligence',
     compSection,
     '',
-    `**Market Gap:** ${marketGapText}`,
+    `**Unaddressed Market Gap:** ${marketGapText}`,
     '',
     '### Defensive Moats',
     formatList(report.competitor_analysis?.defensive_moats || []),
     '',
-    '## SWOT Analysis',
+    '## 6. SWOT Analysis',
     '### Strengths',
     formatList(swot.strengths || []),
     '',
@@ -331,19 +451,30 @@ export const generateMarkdownReport = (report) => {
     '### Threats',
     formatList(swot.threats || []),
     '',
-    '## Business Opportunities',
-    formatList(opps),
+    '## 7. Business Scorecard',
+    scorecardLines,
     '',
-    '## Risk Assessment',
+    '## 8 & 9. Product MVP & Go-To-Market Strategy',
+    ...(mvpSection ? [mvpSection] : ['*MVP Roadmap not generated.*']),
+    ...(gtmSection ? [gtmSection] : ['*Go-To-Market Strategy not generated.*']),
+    '## 10. Risks & Critical Assumptions',
+    consistencyLines,
+    '### Execution & Market Risks',
     formatList(risks),
     '',
-    '## Strategic Recommendations',
-    formatList(recs, '1.'),
+    ...(execDecision?.critical_assumptions_to_validate?.length
+      ? ['### Critical Assumptions to Validate First', formatList(execDecision.critical_assumptions_to_validate), '']
+      : []),
+    '## 11. Priority Action Plan',
+    priorityLines,
     '',
-    ...(mvpSection ? [mvpSection] : []),
-    ...(gtmSection ? [gtmSection] : []),
-    ...(advisorSection ? [advisorSection] : []),
-    '## Strategic Verdict & Final Conclusion',
+    '## 12. Next 7-30-90 Day Roadmap',
+    roadmapLines,
+    '',
+    '## 13. Advisor Recommendations',
+    ...(advisorSection ? [advisorSection] : ['- Ask the Conversational Advisor interactive follow-up questions over this report.']),
+    ...(report.strategic_decision ? [formatDecisionSection(report.strategic_decision)] : []),
+    '## 14. Final Verdict',
     report.final_conclusion || '',
     '',
   ].join('\n');

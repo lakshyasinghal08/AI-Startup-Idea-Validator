@@ -9,6 +9,7 @@ Purpose:
 """
 
 import json
+import re
 import time
 from typing import Any, ClassVar
 
@@ -87,7 +88,7 @@ class MVPRecommendationAgent:
         for entry in raw_items:
             if isinstance(entry, MVPFeatureItem):
                 name = entry.name.strip()
-                norm = name.lower()
+                norm = re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
                 if not name or norm in seen_names:
                     continue
                 seen_names.add(norm)
@@ -103,7 +104,7 @@ class MVPRecommendationAgent:
                 )
             elif isinstance(entry, dict):
                 name = str(entry.get("name") or entry.get("feature") or "").strip()
-                norm = name.lower()
+                norm = re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
                 if not name or norm in seen_names:
                     continue
                 seen_names.add(norm)
@@ -130,7 +131,7 @@ class MVPRecommendationAgent:
                 )
             elif isinstance(entry, str) and entry.strip():
                 name = entry.strip()
-                norm = name.lower()
+                norm = re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
                 if norm in seen_names:
                     continue
                 seen_names.add(norm)

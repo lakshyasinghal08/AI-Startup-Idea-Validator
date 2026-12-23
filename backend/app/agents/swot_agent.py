@@ -19,6 +19,7 @@ from app.utils.helpers import (
     summarize_idea_context,
     summarize_market_context,
 )
+from app.utils.validation import deduplicate_across_buckets
 
 
 class SWOTAgent:
@@ -93,10 +94,25 @@ REQUIREMENTS:
         opportunities = clean_unique_strings(result.get("opportunities"))
         threats = clean_unique_strings(result.get("threats"))
 
-        business_risks = clean_unique_strings(result.get("business_risks"))
-        technical_risks = clean_unique_strings(result.get("technical_risks"))
-        market_risks = clean_unique_strings(result.get("market_risks"))
-        regulatory_risks = clean_unique_strings(result.get("regulatory_risks"))
+        occupied_quadrants: set[str] = set()
+        strengths = deduplicate_across_buckets(strengths, occupied_quadrants)
+        weaknesses = deduplicate_across_buckets(weaknesses, occupied_quadrants)
+        opportunities = deduplicate_across_buckets(opportunities, occupied_quadrants)
+        threats = deduplicate_across_buckets(threats, occupied_quadrants)
+
+        occupied_risks = set(occupied_quadrants)
+        business_risks = deduplicate_across_buckets(
+            clean_unique_strings(result.get("business_risks")), occupied_risks
+        )
+        technical_risks = deduplicate_across_buckets(
+            clean_unique_strings(result.get("technical_risks")), occupied_risks
+        )
+        market_risks = deduplicate_across_buckets(
+            clean_unique_strings(result.get("market_risks")), occupied_risks
+        )
+        regulatory_risks = deduplicate_across_buckets(
+            clean_unique_strings(result.get("regulatory_risks")), occupied_risks
+        )
 
         risk_severity = result.get("risk_severity") or "Moderate"
         if not isinstance(risk_severity, (str, dict)):

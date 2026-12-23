@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -19,18 +19,28 @@ import {
 } from 'lucide-react';
 import Card from '@/components/common/Card';
 
-const HighlightBlock = ({ label, data, icon: Icon, iconStyle, accentStyle = 'bg-slate-50 border-slate-200' }) => {
+const HighlightBlock = ({
+  label,
+  helper,
+  data,
+  icon: Icon,
+  iconStyle,
+  accentStyle = 'bg-slate-50 border-slate-200',
+}) => {
   if (!data?.statement) return null;
   return (
     <div className={`rounded-xl border p-4 space-y-2 ${accentStyle}`}>
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-700">
-        {Icon && <Icon className={`w-4 h-4 flex-shrink-0 ${iconStyle || 'text-blue-600'}`} aria-hidden="true" />}
-        <span>{label}</span>
+      <div>
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-700">
+          {Icon && <Icon className={`w-4 h-4 flex-shrink-0 ${iconStyle || 'text-blue-600'}`} aria-hidden="true" />}
+          <span>{label}</span>
+        </div>
+        {helper && <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{helper}</p>}
       </div>
       <p className="text-sm text-slate-900 font-medium leading-relaxed break-words">{data.statement}</p>
       {data.reasoning && (
         <p className="text-xs text-slate-600 leading-relaxed border-t border-slate-200/70 pt-2 break-words">
-          <span className="font-semibold text-slate-700">Why: </span>
+          <span className="font-semibold text-slate-700">Why this matters: </span>
           {data.reasoning}
         </p>
       )}
@@ -43,6 +53,8 @@ const HighlightBlock = ({ label, data, icon: Icon, iconStyle, accentStyle = 'bg-
  * cards with upstream evidence reasoning and responsive grid layouts.
  */
 export const GoToMarketSection = ({ gtm }) => {
+  const [activeTab, setActiveTab] = useState('core');
+
   if (!gtm) {
     return (
       <Card
@@ -72,69 +84,109 @@ export const GoToMarketSection = ({ gtm }) => {
   const risks = Array.isArray(gtm.risks_during_launch) ? gtm.risks_during_launch : [];
   const successMetrics = Array.isArray(gtm.success_metrics) ? gtm.success_metrics : [];
 
+  const showCore = activeTab === 'core' || activeTab === 'all';
+  const showLaunch = activeTab === 'launch' || activeTab === 'all';
+  const showMetrics = activeTab === 'metrics' || activeTab === 'all';
+
   return (
     <section aria-labelledby="gtm-section-heading" className="space-y-6">
-      {/* 1. Executive GTM Summary + Core Strategic Pillars */}
-      <Card
-        title="Go-To-Market Strategy"
-        subtitle="Actionable early-stage launch playbook grounded in market, competitor, SWOT & MVP insights"
-        icon={Rocket}
-        iconClassName="text-indigo-600 bg-indigo-50 border-indigo-100"
-      >
-        <div id="gtm-section-heading" className="space-y-5">
-          {gtm.executive_gtm_summary?.statement && (
-            <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-5 space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-800">
-                <Compass className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                <span>Executive GTM Summary</span>
-              </div>
-              <p className="text-sm sm:text-base text-slate-900 font-medium leading-relaxed break-words">
-                {gtm.executive_gtm_summary.statement}
-              </p>
-              {gtm.executive_gtm_summary.reasoning && (
-                <p className="text-xs sm:text-sm text-indigo-950/80 leading-relaxed pt-1 break-words">
-                  <span className="font-semibold">Strategic Rationale: </span>
-                  {gtm.executive_gtm_summary.reasoning}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Beachhead, Positioning, USP */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <HighlightBlock
-              label="Beachhead Market"
-              data={gtm.beachhead_market}
-              icon={Crosshair}
-              iconStyle="text-blue-600"
-              accentStyle="bg-blue-50/50 border-blue-200/80"
-            />
-            <HighlightBlock
-              label="Positioning Statement"
-              data={gtm.positioning_statement}
-              icon={Target}
-              iconStyle="text-indigo-600"
-              accentStyle="bg-slate-50 border-slate-200"
-            />
-            <HighlightBlock
-              label="Unique Selling Proposition"
-              data={gtm.unique_selling_proposition}
-              icon={Sparkles}
-              iconStyle="text-emerald-600"
-              accentStyle="bg-emerald-50/50 border-emerald-200/80"
-            />
-          </div>
+      {/* Focused Sub-view Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3 no-print">
+        <p className="text-xs text-slate-600">
+          Explore your launch plan step by step: <span className="font-semibold text-slate-800">audience & pricing</span>,{' '}
+          <span className="font-semibold text-slate-800">acquisition & launch phases</span>, or{' '}
+          <span className="font-semibold text-slate-800">KPIs & risks</span>.
+        </p>
+        <div className="inline-flex flex-wrap gap-1.5" role="tablist" aria-label="Go-To-Market Views">
+          {[
+            { id: 'core', label: '1. Positioning, ICP & Pricing' },
+            { id: 'launch', label: '2. Channels & Launch Plan' },
+            { id: 'metrics', label: '3. KPIs & Launch Risks' },
+            { id: 'all', label: 'View All' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                activeTab === tab.id
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-      </Card>
+      </div>
 
-      {/* 2. Target Customer (ICP + Segments) & Pricing Strategy */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Group 1: Executive Summary, Positioning, ICP & Pricing */}
+      <div className={showCore ? 'space-y-6' : 'hidden print:block space-y-6'}>
         <Card
-          title="Target Customer & Ideal Customer Profile"
-          subtitle="Beachhead buyer persona, pain triggers & priority segments"
-          icon={Users}
-          iconClassName="text-blue-600 bg-blue-50 border-blue-100"
+          title="Go-To-Market Strategy"
+          subtitle="Clear step-by-step plan for who to target first, how to position the product, and how to price it"
+          icon={Rocket}
+          iconClassName="text-indigo-600 bg-indigo-50 border-indigo-100"
         >
+          <div id="gtm-section-heading" className="space-y-5">
+            {gtm.executive_gtm_summary?.statement && (
+              <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-5 space-y-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-800">
+                  <Compass className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+                  <span>Executive GTM Summary</span>
+                </div>
+                <p className="text-sm sm:text-base text-slate-900 font-medium leading-relaxed break-words">
+                  {gtm.executive_gtm_summary.statement}
+                </p>
+                {gtm.executive_gtm_summary.reasoning && (
+                  <p className="text-xs sm:text-sm text-indigo-950/80 leading-relaxed pt-1 break-words">
+                    <span className="font-semibold">Why this strategy fits: </span>
+                    {gtm.executive_gtm_summary.reasoning}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Beachhead, Positioning, USP */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <HighlightBlock
+                label="Beachhead Market"
+                helper="The smallest, highest-urgency customer niche to win first before expanding."
+                data={gtm.beachhead_market}
+                icon={Crosshair}
+                iconStyle="text-blue-600"
+                accentStyle="bg-blue-50/50 border-blue-200/80"
+              />
+              <HighlightBlock
+                label="Positioning Statement"
+                helper="How your startup stands apart from alternatives in the buyer's mind."
+                data={gtm.positioning_statement}
+                icon={Target}
+                iconStyle="text-indigo-600"
+                accentStyle="bg-slate-50 border-slate-200"
+              />
+              <HighlightBlock
+                label="Unique Selling Proposition (USP)"
+                helper="The clearest #1 benefit that makes customers pick you over incumbents."
+                data={gtm.unique_selling_proposition}
+                icon={Sparkles}
+                iconStyle="text-emerald-600"
+                accentStyle="bg-emerald-50/50 border-emerald-200/80"
+              />
+            </div>
+          </div>
+        </Card>
+
+        {/* Target Customer (ICP + Segments) & Pricing Strategy */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card
+            title="Ideal Customer Profile (ICP) & Segments"
+            subtitle="The exact first buyer persona who feels the pain most acutely and buys fastest"
+            icon={Users}
+            iconClassName="text-blue-600 bg-blue-50 border-blue-100"
+          >
           <div className="space-y-4">
             <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -257,8 +309,10 @@ export const GoToMarketSection = ({ gtm }) => {
           </div>
         </Card>
       </div>
+      </div>
 
-      {/* 3. Customer Acquisition Channels */}
+      {/* Group 2: Customer Acquisition Channels, Marketing/Sales, Launch & First 100 */}
+      <div className={showLaunch ? 'space-y-6' : 'hidden print:block space-y-6'}>
       {channels.length > 0 && (
         <Card
           title="Customer Acquisition Channels"
@@ -458,8 +512,10 @@ export const GoToMarketSection = ({ gtm }) => {
           </div>
         </Card>
       )}
+      </div>
 
-      {/* 7. KPIs, Success Metrics & Launch Risks */}
+      {/* Group 3: KPIs, Success Metrics & Launch Risks */}
+      <div className={showMetrics ? 'space-y-6' : 'hidden print:block space-y-6'}>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {(kpis.length > 0 || successMetrics.length > 0) && (
           <Card
@@ -530,6 +586,7 @@ export const GoToMarketSection = ({ gtm }) => {
             </div>
           </Card>
         )}
+      </div>
       </div>
     </section>
   );

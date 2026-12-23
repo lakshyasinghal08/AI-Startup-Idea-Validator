@@ -40,6 +40,7 @@ from app.utils.helpers import (
     summarize_market_context,
     summarize_swot_context,
 )
+from app.utils.validation import contains_template_placeholder
 
 TModel = TypeVar("TModel", bound=BaseModel)
 
@@ -112,13 +113,18 @@ class GoToMarketStrategyAgent:
                 or fallback_statement
             ).strip()
             reasoning = str(raw_value.get("reasoning") or default_reasoning).strip()
+            if contains_template_placeholder(statement):
+                statement = fallback_statement
             return GTMStrategyHighlight(
                 statement=statement or fallback_statement,
                 reasoning=reasoning or default_reasoning,
             )
         if isinstance(raw_value, str) and raw_value.strip():
+            cleaned = raw_value.strip()
+            if contains_template_placeholder(cleaned):
+                cleaned = fallback_statement
             return GTMStrategyHighlight(
-                statement=raw_value.strip(),
+                statement=cleaned,
                 reasoning=default_reasoning,
             )
         return GTMStrategyHighlight(statement=fallback_statement, reasoning=default_reasoning)

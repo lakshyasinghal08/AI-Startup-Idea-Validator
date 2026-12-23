@@ -154,13 +154,14 @@ export const AdvisorPanel = ({ report }) => {
   const starterPrompts = useMemo(() => {
     const ventureName = report?.title || 'this startup';
     return [
+      'What should I build first?',
+      'Who is my first customer?',
+      'What risks should I validate?',
+      'What pricing strategy fits best?',
+      'What should I avoid?',
       topCompetitorName
-        ? `How can ${ventureName} differentiate against ${topCompetitorName}?`
-        : 'Which competitor is strongest and how do we differentiate?',
-      'Which MVP feature should I build first?',
-      'Why did you recommend this pricing strategy?',
-      'What is our biggest launch risk and how do we mitigate it?',
-      'How should we acquire our first 100 customers?',
+        ? `How can ${ventureName} beat ${topCompetitorName}?`
+        : 'What is our strongest market moat?',
     ];
   }, [report?.title, topCompetitorName]);
 

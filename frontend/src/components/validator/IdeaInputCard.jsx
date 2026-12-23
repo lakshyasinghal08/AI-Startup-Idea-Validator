@@ -63,23 +63,28 @@ export const IdeaInputCard = React.memo(
                     type="button"
                     onClick={() => onChangeIdea('')}
                     aria-label="Clear startup idea text"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded px-1.5 py-0.5"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded px-1.5 py-0.5"
                   >
                     <X className="w-3 h-3" aria-hidden="true" />
                     <span>Clear</span>
                   </button>
+                )}
+                {trimmedLength >= MIN_CHARS && !isOverLimit && (
+                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                    Ready
+                  </span>
                 )}
                 <span
                   className={`text-xs font-medium tabular-nums ${
                     isOverLimit
                       ? 'text-red-600'
                       : isTooShort
-                      ? 'text-amber-600'
-                      : 'text-slate-400'
+                      ? 'text-amber-700'
+                      : 'text-slate-500'
                   }`}
                   aria-live="polite"
                 >
-                  {charCount} / {MAX_CHARS} characters
+                  {charCount} / {MAX_CHARS}
                 </span>
               </div>
             </div>
