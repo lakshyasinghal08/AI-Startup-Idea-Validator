@@ -13,8 +13,20 @@ Milestone Notes:
 
 import logging
 import sys
+from contextvars import ContextVar
 
 from app.core.config import settings
+
+# Request correlation ID bound per HTTP request/task for end-to-end log tracing
+request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")
+
+
+class RequestIdFilter(logging.Filter):
+    """Inject active correlation `request_id` into every emitted log record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = request_id_ctx.get("-")
+        return True
 
 
 def setup_logging() -> logging.Logger:
@@ -29,12 +41,13 @@ def setup_logging() -> logging.Logger:
         logger.setLevel(log_level)
 
         formatter = logging.Formatter(
-            fmt="%(asctime)s [%(levelname)s] [%(name)s:%(lineno)d]: %(message)s",
+            fmt="%(asctime)s [%(levelname)s] [%(request_id)s] [%(name)s:%(lineno)d]: %(message)s",
             datefmt="%Y-%m-%d %H:%M:%S",
         )
 
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setFormatter(formatter)
+        console_handler.addFilter(RequestIdFilter())
         logger.addHandler(console_handler)
 
     return logger

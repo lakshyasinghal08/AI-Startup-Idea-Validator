@@ -2,6 +2,22 @@
 
 All notable changes to the **AI-Based Startup Idea Validator with Market Analysis Assistance** are documented in this file.
 
+## [1.2.0] - 2026-12-23 (Public Release, Security Hardening, Observability & Showcase)
+
+### Added
+- **Security Hardening ([`security.py`](backend/app/core/security.py), [`main.py`](backend/app/main.py), [`idea_schema.py`](backend/app/schemas/idea_schema.py)):**
+  - Enforced `max_length=5000` bounds on free-text startup narrative inputs and `max_length=300` on monetization/budget fields.
+  - Added `sanitize_untrusted_text()` stripping ASCII control characters and raw LLM delimiter wrappers (`<|im_start|>`, `<<SYS>>`, `[INST]`).
+  - Implemented thread-safe sliding-window `InMemoryRateLimiter` enforcing `429 Too Many Requests` + `Retry-After` outside test mode.
+  - Added defensive HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) and tightened CORS HTTP methods (`GET`, `POST`, `DELETE`, `OPTIONS`).
+- **Operational Observability ([`logging.py`](backend/app/core/logging.py), [`main.py`](backend/app/main.py), [`health.py`](backend/app/api/routes/health.py)):**
+  - Added per-request correlation IDs (`X-Request-ID` + `ContextVar` `RequestIdFilter`) propagated automatically across all orchestrator and agent logs, plus `X-Response-Time-Ms` response headers and debug/info separation for `/health` polling.
+  - Enhanced `/api/v1/health/` readiness output (`version: 1.2.0`) with non-sensitive `checks: {api, llm_configured, search_configured}` flags.
+- **Portfolio, Demo & Audit Packages (`docs/assets/`, `docs/`):**
+  - Generated [`project-banner.png`](docs/assets/project-banner.png), [`social-preview.png`](docs/assets/social-preview.png) (`1280x640`), [`demo-walkthrough.gif`](docs/assets/demo-walkthrough.gif), and [`architecture-overview.pdf`](docs/assets/architecture-overview.pdf).
+  - Authored [`security-and-observability-audit.md`](docs/security-and-observability-audit.md), [`deployment-and-rollback-guide.md`](docs/deployment-and-rollback-guide.md), [`demo-and-mentor-package.md`](docs/demo-and-mentor-package.md), and [`portfolio-showcase.md`](docs/portfolio-showcase.md).
+- **CI Alignment ([`backend.yml`](.github/workflows/backend.yml)):** Added `ruff check .` alongside syntax and `pytest` verification.
+
 ## [1.1.0] - 2026-12-23 (Production Readiness, AI Transparency & UX Release)
 
 ### Added

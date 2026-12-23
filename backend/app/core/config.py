@@ -61,8 +61,11 @@ class Settings(BaseSettings):
         description="Origin URL of the frontend application",
     )
 
-    # Structured Logging
+    # Structured Logging & Operational Controls
     LOG_LEVEL: str = "INFO"
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_PIPELINE_PER_MINUTE: int = 20
+    RATE_LIMIT_GENERAL_PER_MINUTE: int = 120
 
     model_config = SettingsConfigDict(
         env_file=(".env", "backend/.env"),

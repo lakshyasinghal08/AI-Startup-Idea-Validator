@@ -2,8 +2,10 @@
 
 <div align="center">
 
+![AI Startup Idea Validator Banner](docs/assets/project-banner.png)
+
 ![Infosys Springboard](https://img.shields.io/badge/Infosys_Springboard-Virtual_Internship_7.0-007acc?style=for-the-badge&logo=infosys&logoColor=white)
-![Author](https://img.shields.io/badge/Author-Lakshya_Singhal-blue?style=for-the-badge&logo=github)
+![Release](https://img.shields.io/badge/Release-v1.2.0-2563EB?style=for-the-badge)
 ![Python Version](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)
@@ -19,7 +21,7 @@
   <strong>An Enterprise-Grade Multi-Agent AI System for Automated Startup Idea Feasibility Scoring, Real-Time Market Intelligence via Tavily Search, Competitor Moat Analysis, and Management Consulting Dossier Synthesis.</strong>
 </p>
 
-[Live Web Application](https://ai-startup-idea-validator-zeta.vercel.app/) • [Interactive API Docs](https://ai-startup-idea-validator-rlfz.onrender.com/docs) • [Research Note](docs/research-note.md) • [System Architecture](docs/architecture.md) • [Agent Design](docs/agent-design.md) • [Data Models](docs/data-models.md) • [Agile Sprint Plan](agile/SprintPlan.md) • [Task Sheet](agile/TaskSheet.md)
+[Live Web Application](https://ai-startup-idea-validator-zeta.vercel.app/) • [Interactive API Docs](https://ai-startup-idea-validator-rlfz.onrender.com/docs) • [Architecture PDF](docs/assets/architecture-overview.pdf) • [Security & Load Audit](docs/security-and-observability-audit.md) • [Deployment & Rollback](docs/deployment-and-rollback-guide.md) • [Demo & Mentor Package](docs/demo-and-mentor-package.md) • [Portfolio Showcase](docs/portfolio-showcase.md)
 
 </div>
 
@@ -123,11 +125,27 @@ The validation pipeline executes in a strict evidence-driven pipeline where each
                               └────────────────────────────┘
 ```
 
-### UI Walkthrough & Screenshots
+### UI Walkthrough & Live Product Demo
+
+<div align="center">
+
+![Product Walkthrough Demo](docs/assets/demo-walkthrough.gif)
+
+</div>
 
 | Landing & Guided Input | Executive Dossier Overview |
 | :---: | :---: |
 | ![Landing Page](docs/screenshots/01-landing-desktop.png) | ![Executive Overview](docs/screenshots/03-report-overview-desktop.png) |
+
+### Why This Platform vs. Generic Chatbots
+
+| Capability | Generic Single-Prompt LLM | AI Startup Idea Validator (`v1.2.0`) |
+| :--- | :---: | :---: |
+| **Live Competitor & Pricing Discovery** | Training-cutoff memory (stale) | Live 4-query parallel **Tavily Web Search** |
+| **Evidence & Gap Transparency** | Presents guesses confidently | Surfacing retrieved `source_urls` & `missing_evidence` |
+| **Cross-Stage Consistency Audit** | Single unverified monologue | Dedicated `DecisionEngine` auditing 7 upstream stages |
+| **Cached Follow-Up Advisor** | Re-invents numbers mid-chat | Grounded strictly in cached `PipelineContext` |
+| **Production Security & Observability** | Unbounded prompt inputs | Rate limiting (`429`), security headers & `X-Request-ID` tracing |
 
 | SWOT, Scorecard & Risks | Priority Matrix & 7-30-90 Roadmap |
 | :---: | :---: |
@@ -312,8 +330,9 @@ AI-Startup-Idea-Validator/
 │   │   │       └── __init__.py
 │   │   │
 │   │   ├── core/
-│   │   │   ├── config.py          # Centralized Pydantic BaseSettings & CORS logic
-│   │   │   ├── logging.py         # Structured logging configuration
+│   │   │   ├── config.py          # Centralized Pydantic BaseSettings, CORS & rate limit configs
+│   │   │   ├── logging.py         # Correlation Request-ID ContextVar structured logging
+│   │   │   ├── security.py        # Prompt sanitization & sliding-window InMemoryRateLimiter
 │   │   │   └── __init__.py
 │   │   │
 │   │   ├── schemas/
@@ -350,6 +369,7 @@ AI-Startup-Idea-Validator/
 │   │   ├── test_ai_evaluation_suite.py # Multi-domain AI grounding & prompt quality tests
 │   │   ├── test_decision_support_suite.py # DecisionEngine & consistency audit tests
 │   │   ├── test_feedback_and_transparency.py # Feedback API, source_urls & advisor trade-off tests
+│   │   ├── test_security_and_observability.py # Security headers, rate limit, sanitization & request ID tests
 │   │   └── manual/test_llm_manual.py # Standalone manual LLM smoke script
 │   │
 │   ├── requirements.txt           # Production Python dependencies
@@ -393,7 +413,12 @@ AI-Startup-Idea-Validator/
 │   └── vercel.json                # Vercel SPA client rewrite rules
 │
 ├── docs/
+│   ├── assets/                    # Project banner, 1280x640 social preview, Demo GIF & Architecture PDF
 │   ├── screenshots/               # Verified desktop & mobile UI screenshots
+│   ├── security-and-observability-audit.md # Security audit, observability & ASGI benchmarks
+│   ├── deployment-and-rollback-guide.md # Render/Vercel deploy checks & rollback strategy
+│   ├── demo-and-mentor-package.md # 5-min demo script, 4 domain scenarios & Q&A
+│   ├── portfolio-showcase.md      # Slides, executive summary, resume bullets & LinkedIn draft
 │   ├── research-note.md           # Business frameworks & search API analysis
 │   ├── architecture.md            # Clean Architecture specification
 │   ├── agent-design.md            # Multi-agent coordination blueprint
@@ -483,7 +508,8 @@ npm --prefix frontend run build
 npm --prefix frontend run test:e2e
 ```
 
-### Test Coverage Highlights (118 Backend Scenarios Passed)
+### Test Coverage Highlights (122 Backend Scenarios Passed)
+- **Security & Observability (`test_security_and_observability.py`):** Asserts ASCII control/delimiter sanitization, oversized `5000+` char HTTP `422` guards, sliding-window `429` rate limiting + `Retry-After`, security response headers (`nosniff`, `DENY`, `Permissions-Policy`), and `X-Request-ID` tracing.
 - **Feedback & AI Transparency (`test_feedback_and_transparency.py`):** Asserts `POST /api/v1/feedback/` (`201 Created`) & `GET /api/v1/feedback/{report_id}`, HTTP `422` validation guards, `source_urls`/`evidence_note`/`missing_evidence` propagation in `ReportAgent`, and Advisor trade-off/failure-mode directives.
 - **Decision Support & Multi-Domain AI Quality (`test_decision_support_suite.py`, `test_ai_evaluation_suite.py`):** Asserts 11-factor `DecisionEngine` scorecards, cross-agent consistency audits, anti-hallucination verification, 4-query search coverage, and evaluation across 10+ industry domains.
 - **Conversational Advisor (`test_advisor.py`):** Asserts session-scoped `PipelineContext` caching, multi-turn history tracking, sliding window truncation, error responses, and zero upstream agent/Tavily re-execution during chat.
