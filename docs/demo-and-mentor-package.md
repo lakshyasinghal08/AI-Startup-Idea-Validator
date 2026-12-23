@@ -20,6 +20,18 @@
    - Click **Markdown** / **PDF** export to show the formatted 14-section dossier (including full Advisor session notes).
    - Close on observability (`X-Request-ID`, `/api/v1/health/`, 122 automated tests, CI checks).
 
+## 1B. 10-Minute Technical & Architecture Deep-Dive Demo
+
+- **Minutes 0–2 (Problem & Architecture Overview):** Present [`architecture-overview.pdf`](assets/architecture-overview.pdf) comparing single-prompt wrappers vs. orchestrated `ValidationOrchestrator` + `PipelineContext`.
+- **Minutes 2–5 (Live Concept Submission & Pipeline Inspection):** Submit a startup idea; explain how [`SearchAgent`](../backend/app/agents/search_agent.py) runs 4 parallel Tavily queries and [`validation.py`](../backend/app/utils/validation.py) deduplicates noisy domains before passing context to Market, Competitor, SWOT, MVP, GTM, and [`DecisionEngine`](../backend/app/services/decision_engine.py).
+- **Minutes 5–7 (Decision Intelligence & Transparency):** Inspect the 11-dimension Business Scorecard, Cross-Stage Consistency Audit, Priority Action Matrix, and collapsible **Sources, Confidence & Missing Evidence** drawer.
+- **Minutes 7–8.5 (Cached Conversational Advisor & Feedback Loop):** Ask follow-up trade-off questions in [`AdvisorPanel`](../frontend/src/components/validator/AdvisorPanel.jsx) (`POST /api/v1/advisor/chat`), demonstrating instant cache-grounded reasoning without extra Tavily calls, then record rating via [`ReportFeedbackBar`](../frontend/src/components/validator/ReportFeedbackBar.jsx).
+- **Minutes 8.5–10 (Security, Observability & Tests):** Walk through HTTP security headers, sliding-window rate limiting (`429`), `X-Request-ID` trace correlation, and `pytest` (`122` tests) / `ruff` / `pyright`.
+
+## 1C. Business Value & Technical Engineering Narrative
+- **Business Value:** Compresses days of unstructured founder desk research into a repeatable 14-section strategic brief with realistic competitor pricing benchmarks, lean MoSCoW MVP scope control, and actionable 7-30-90 day launch execution steps.
+- **Technical Differentiation:** Deterministic validation boundaries around stochastic LLMs — structured Pydantic contracts, automatic Groq model cascade with bounded `retry-after` backoff, JSON truncation repair (`_close_truncated_json`), fault-isolated non-critical stages, and correlation-traced FastAPI middleware.
+
 ## 2. Four Cross-Domain Sample Startup Ideas & Expected Outputs
 
 | Domain | Sample Prompt | Expected Competitor Signals | Expected Key Risks / Regulatory Wedge |
@@ -52,3 +64,7 @@
   - Speed, cost, determinism, and consistency: `AdvisorService` caches the serialized `PipelineContext` in memory per `session_id` (plus client `report_context` fallback if a container restarts), keeping follow-up responses fast and consistent with the report on screen.
 - **Q: How is the backend protected in production?**
   - Strict Pydantic `max_length` bounds, prompt control-delimiter sanitization, per-IP sliding-window rate limiting (`429 + Retry-After`), defensive HTTP security headers (`nosniff`, `DENY`, `Permissions-Policy`), and `X-Request-ID` trace correlation across logs.
+
+## 5. Known Limitations & Future Roadmap
+- **Known Limitations:** Bounded in-memory storage (up to `200` report/advisor sessions & `500` feedback records); dependence on external Tavily & Groq connectivity and free-tier token quotas; single-worker in-memory rate limiting.
+- **Future Roadmap:** Milestone 4 adds standalone DOCX/pitch-deck exports & interactive sizing telemetry charts; Milestone 5 introduces PostgreSQL/SQLAlchemy persistence, OAuth2/JWT user workspaces, and saved startup portfolios.

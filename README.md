@@ -416,9 +416,11 @@ AI-Startup-Idea-Validator/
 │   ├── assets/                    # Project banner, 1280x640 social preview, Demo GIF & Architecture PDF
 │   ├── screenshots/               # Verified desktop & mobile UI screenshots
 │   ├── security-and-observability-audit.md # Security audit, observability & ASGI benchmarks
+│   ├── production-monitoring-and-observability.md # Sentry, Grafana, Better Stack & UptimeRobot setup
 │   ├── deployment-and-rollback-guide.md # Render/Vercel deploy checks & rollback strategy
-│   ├── demo-and-mentor-package.md # 5-min demo script, 4 domain scenarios & Q&A
+│   ├── demo-and-mentor-package.md # 5-min & 10-min demo scripts, scenarios & Q&A
 │   ├── portfolio-showcase.md      # Slides, executive summary, resume bullets & LinkedIn draft
+│   ├── final-acceptance-report.md # Final acceptance checklist, branding & readiness score
 │   ├── research-note.md           # Business frameworks & search API analysis
 │   ├── architecture.md            # Clean Architecture specification
 │   ├── agent-design.md            # Multi-agent coordination blueprint
