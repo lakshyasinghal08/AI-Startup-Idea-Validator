@@ -16,7 +16,13 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import advisor_router, health_router, idea_router, search_router
+from app.api.routes import (
+    advisor_router,
+    feedback_router,
+    health_router,
+    idea_router,
+    search_router,
+)
 from app.core.config import settings
 from app.core.logging import logger
 
@@ -50,7 +56,7 @@ def create_application() -> FastAPI:
             "scoping MVPs, designing Go-To-Market strategies, and conversational advisory. "
             "Infosys Springboard Virtual Internship 7.0 - Milestone 3."
         ),
-        version="1.0.0",
+        version="1.1.0",
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
@@ -72,13 +78,15 @@ def create_application() -> FastAPI:
     app.include_router(idea_router, prefix=settings.API_PREFIX)
     app.include_router(search_router, prefix=settings.API_PREFIX)
     app.include_router(advisor_router, prefix=settings.API_PREFIX)
+    app.include_router(feedback_router, prefix=settings.API_PREFIX)
 
     # Universal Route Aliases without /api/v1 prefix for direct client requests
-    # Guarantees that /idea/validate, /health, /search/market, /advisor/chat succeed alongside /api/v1/...
+    # Guarantees that /idea/validate, /health, /search/market, /advisor/chat, /feedback succeed alongside /api/v1/...
     app.include_router(health_router)
     app.include_router(idea_router)
     app.include_router(search_router)
     app.include_router(advisor_router)
+    app.include_router(feedback_router)
 
     # Standardized Exception Handling for Clean JSON Error Envelopes
     @app.exception_handler(HTTPException)
@@ -100,7 +108,7 @@ def create_application() -> FastAPI:
         return JSONResponse(
             content={
                 "project": settings.APP_NAME,
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "status": "online",
                 "docs": "/docs",
                 "health": f"{settings.API_PREFIX}/health/",

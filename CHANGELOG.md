@@ -2,6 +2,22 @@
 
 All notable changes to the **AI-Based Startup Idea Validator with Market Analysis Assistance** are documented in this file.
 
+## [1.1.0] - 2026-12-23 (Production Readiness, AI Transparency & UX Release)
+
+### Added
+- **Strategic Decision Engine & 14-Section Report (`decision_engine.py`, `ReportView.jsx`, `StrategicVisuals.jsx`)**: Unified 14-section consulting dossier featuring an 11-dimension qualitative Business Scorecard, Cross-Agent Consistency Audit, Ranked Priority Action Plan, 7-30-90 Day Execution Roadmap, and Investor/Founder Lens.
+- **AI Transparency & Evidence Drawer (`report_agent.py`, `StrategicVisuals.jsx`)**: Collapsible **Sources, Confidence & Missing Evidence** panel inside Executive Summary exposing retrieved `source_urls`, confidence rationale (`evidence_note`), `missing_evidence` gaps, and `critical_assumptions_to_validate`.
+- **Optional Report Feedback Loop (`feedback.py`, `feedback_service.py`, `ReportFeedbackBar.jsx`, `ideaApi.js`)**: Additive `POST /api/v1/feedback/` (`201 Created`) and `GET /api/v1/feedback/{report_id}` endpoints backed by a thread-safe `FeedbackRepository` abstraction plus non-intrusive `Helpful?` / `Needs Improvement?`, section flagging, and comment UI.
+- **Frontend Performance & SEO (`vite.config.js`, `App.jsx`, `index.html`)**: Route-level code splitting via `React.lazy` + `<Suspense>`, Rollup vendor chunking (`react-vendor`, `ui-icons`), preview `/api` proxy support, and OpenGraph / `theme-color` metadata tags.
+- **WCAG Keyboard Navigation & Cross-Browser E2E (`ReportView.jsx`, `playwright.config.mjs`, `e2e.spec.mjs`, `.github/workflows/frontend.yml`)**: Full `ArrowLeft`/`ArrowRight`/`Home`/`End` keyboard tab switching, `aria-controls` / `role="tabpanel"` semantics, and multi-browser Playwright CI configuration (`chromium`, `firefox`, `webkit`, `mobile-chrome`).
+- **Release & Contributor Documentation (`README.md`, `CONTRIBUTING.md`, `docs/release-checklist.md`, `docs/screenshots/`)**: Updated installation, API examples, visual screenshots, troubleshooting FAQ, contributor workflow, and production release checklist.
+
+### Changed
+- **Advisor Strategic Decision Framing (`prompt.py`, `AdvisorPanel.jsx`)**: Upgraded `CONVERSATIONAL_ADVISOR_PROMPT` and starter prompt chips to focus on Decision Trade-Offs, Alternative Strategies, Risks & Failure Modes, and Validation Questions founders should run next.
+- **Service Versioning (`main.py`, `health.py`)**: Bumped API service version to `1.1.0`.
+
+---
+
 ## [1.0.0] - 2026-12-20 (Release v1.0)
 
 ### Added

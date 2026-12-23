@@ -582,3 +582,40 @@ class ConversationalAdvisorOutput(BaseModel):
             self.follow_up_questions = list(self.follow_up_prompts)
         return self
 
+
+class ReportFeedbackRequest(BaseModel):
+    """Structured optional founder feedback submitted on a validation report."""
+    report_id: str = Field(..., min_length=1, max_length=120, description="Validation report ID")
+    helpful: bool = Field(..., description="Whether the report helped decision making")
+    rating: int | None = Field(default=None, ge=1, le=5, description="Optional 1-5 quality rating")
+    inaccurate_sections: list[str] = Field(
+        default_factory=list,
+        description="Optional report sections flagged as inaccurate or unclear",
+    )
+    comment: str = Field(
+        default="",
+        max_length=1500,
+        description="Optional qualitative improvement suggestion",
+    )
+
+    @model_validator(mode="after")
+    def normalize_feedback(self):
+        self.report_id = self.report_id.strip()
+        if not self.report_id:
+            raise ValueError("report_id cannot be empty.")
+        self.comment = self.comment.strip()
+        self.inaccurate_sections = [
+            s.strip() for s in self.inaccurate_sections if isinstance(s, str) and s.strip()
+        ][:14]
+        return self
+
+
+class ReportFeedbackResponse(BaseModel):
+    """Acknowledgment payload returned after storing report feedback."""
+    success: bool = True
+    feedback_id: str
+    report_id: str
+    helpful: bool
+    recorded_at: str
+    message: str = "Feedback recorded. Thank you for helping improve validation accuracy."
+

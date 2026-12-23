@@ -275,6 +275,30 @@ class ReportAgent:
             or (market_data or {}).get("growth_rate")
             or "Growth rate unavailable in current search sources"
         )
+        collected_urls: list[str] = []
+        for raw_u in (market_data or {}).get("source_urls") or []:
+            if isinstance(raw_u, str) and raw_u.strip() and raw_u not in collected_urls:
+                collected_urls.append(raw_u.strip())
+        for s in search_snippets or []:
+            if isinstance(s, dict):
+                su = str(s.get("url") or "").strip()
+                if su and su not in collected_urls:
+                    collected_urls.append(su)
+
+        missing_evidence_items: list[str] = []
+        if "unavailable" in tam.lower():
+            missing_evidence_items.append("Quantitative TAM unavailable in retrieved search sources")
+        if "unavailable" in sam.lower():
+            missing_evidence_items.append("Quantitative SAM unavailable in retrieved search sources")
+        if "unavailable" in cagr.lower():
+            missing_evidence_items.append("Verified market CAGR unavailable in retrieved search sources")
+        if not raw_competitors or all(
+            str(c.get("pricing", "")).startswith("Not available")
+            for c in raw_competitors
+            if isinstance(c, dict)
+        ):
+            missing_evidence_items.append("Exact competitor pricing tiers unverified in public search snippets")
+
         market_analysis_dict = {
             "tam": tam,
             "sam": sam,
@@ -283,6 +307,9 @@ class ReportAgent:
             "competition_level": (market_data or {}).get("competition_level", "Moderate"),
             "market_maturity": (market_data or {}).get("market_maturity", "Growing"),
             "evidence_confidence": evidence_assessment["confidence_level"],
+            "evidence_note": evidence_assessment["note"],
+            "source_urls": collected_urls[:8],
+            "missing_evidence": missing_evidence_items,
             "research_summary": market_research,
             "trends": market_trends,
             "demand_drivers": (market_data or {}).get(

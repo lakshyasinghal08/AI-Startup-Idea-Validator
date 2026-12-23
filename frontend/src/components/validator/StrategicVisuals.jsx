@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   Briefcase,
   Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Compass,
+  ExternalLink,
   Gauge,
   Layers,
   ShieldAlert,
@@ -52,12 +54,28 @@ const PRIORITY_STYLES = {
  * Biggest opportunity, biggest risk, market attractiveness, next action & confidence.
  */
 export const ExecutiveSummaryBrief = ({ report }) => {
+  const [showTransparency, setShowTransparency] = useState(false);
   const decision = report?.strategic_decision;
   const exec = decision?.executive_decision;
   const demandScore = Number(report?.scores?.market_demand ?? 82);
   const verdict = exec?.verdict || (demandScore >= 80 ? 'Proceed with Caution' : 'Validate Scope First');
   const confidence = exec?.verdict_confidence || report?.market_analysis?.evidence_confidence || 'Moderate';
   const verdictStyle = VERDICT_BADGES[verdict] || VERDICT_BADGES['Proceed with Caution'];
+
+  const sourceUrls = Array.isArray(report?.market_analysis?.source_urls)
+    ? report.market_analysis.source_urls.filter((u) => typeof u === 'string' && u.startsWith('http'))
+    : [];
+  const missingEvidence = Array.isArray(report?.market_analysis?.missing_evidence)
+    ? report.market_analysis.missing_evidence.filter(Boolean)
+    : [];
+  const criticalAssumptions = Array.isArray(exec?.critical_assumptions_to_validate)
+    ? exec.critical_assumptions_to_validate.filter(Boolean)
+    : [];
+  const evidenceNote =
+    report?.market_analysis?.evidence_note ||
+    (sourceUrls.length > 0
+      ? `Confidence rated "${confidence}" based on ${sourceUrls.length} retrieved market source(s) and cross-agent synthesis.`
+      : `Confidence rated "${confidence}". Live web source links were limited; treat numeric projections as directional hypotheses.`);
 
   const biggestOpportunity =
     exec?.top_opportunities?.[0] ||
@@ -133,6 +151,103 @@ export const ExecutiveSummaryBrief = ({ report }) => {
             </p>
             <p className="text-xs text-slate-800 leading-relaxed break-words">{recommendedNext}</p>
           </div>
+        </div>
+
+        {/* AI Transparency & Evidence Drawer */}
+        <div className="border-t border-slate-200/80 pt-3">
+          <button
+            type="button"
+            onClick={() => setShowTransparency((prev) => !prev)}
+            aria-expanded={showTransparency}
+            aria-controls="ai-transparency-panel"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 hover:text-blue-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md px-1 py-0.5"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+            <span>
+              Sources, Confidence &amp; Missing Evidence
+              {sourceUrls.length > 0 ? ` (${sourceUrls.length})` : ''}
+            </span>
+            {showTransparency ? (
+              <ChevronUp className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+            )}
+          </button>
+
+          {showTransparency && (
+            <div
+              id="ai-transparency-panel"
+              className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 text-xs text-slate-700"
+            >
+              <div className="space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Why This Confidence ({confidence})
+                </p>
+                <p className="leading-relaxed text-slate-700">{evidenceNote}</p>
+              </div>
+
+              {sourceUrls.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Supporting Web Sources
+                  </p>
+                  <ul className="flex flex-wrap gap-2">
+                    {sourceUrls.map((url) => {
+                      let label = url;
+                      try {
+                        label = new URL(url).hostname.replace(/^www\./, '');
+                      } catch {
+                        label = url;
+                      }
+                      return (
+                        <li key={url}>
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+                          >
+                            <span>{label}</span>
+                            <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {(missingEvidence.length > 0 || criticalAssumptions.length > 0) && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                  {missingEvidence.length > 0 && (
+                    <div className="rounded-lg border border-amber-200/80 bg-amber-50/50 p-3 space-y-1">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                        Missing Evidence &amp; Gaps
+                      </p>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                        {missingEvidence.map((gap, idx) => (
+                          <li key={idx}>{gap}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {criticalAssumptions.length > 0 && (
+                    <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-1">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                        Critical Assumptions to Verify
+                      </p>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                        {criticalAssumptions.slice(0, 4).map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </Card>

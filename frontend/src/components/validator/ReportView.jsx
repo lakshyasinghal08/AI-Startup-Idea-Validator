@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -27,6 +27,7 @@ import CompetitorComparisonTable from '@/components/validator/CompetitorComparis
 import GoToMarketSection from '@/components/validator/GoToMarketSection';
 import MVPSection from '@/components/validator/MVPSection';
 import QuickSummaryGrid from '@/components/validator/QuickSummaryGrid';
+import ReportFeedbackBar from '@/components/validator/ReportFeedbackBar';
 import ReportNavigation from '@/components/validator/ReportNavigation';
 import {
   BusinessScorecardSection,
@@ -94,6 +95,31 @@ export const ReportView = ({ report, onReset }) => {
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('overview');
   const [activeNavId, setActiveNavId] = useState('report-exec-summary');
   const [showCompMatrix, setShowCompMatrix] = useState(false);
+  const tabRefs = useRef([]);
+
+  const selectWorkspaceTab = (tabId) => {
+    setActiveWorkspaceTab(tabId);
+    const firstMatch = Object.keys(SECTION_TO_TAB).find(
+      (secId) => SECTION_TO_TAB[secId] === tabId
+    );
+    if (firstMatch) setActiveNavId(firstMatch);
+  };
+
+  const handleTabKeyDown = (event, index) => {
+    const count = WORKSPACE_TABS.length;
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % count;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + count) % count;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = count - 1;
+
+    if (nextIndex !== null) {
+      event.preventDefault();
+      const nextTab = WORKSPACE_TABS[nextIndex];
+      selectWorkspaceTab(nextTab.id);
+      tabRefs.current[nextIndex]?.focus();
+    }
+  };
 
   const isTabVisible = (tabId) => activeWorkspaceTab === 'all' || activeWorkspaceTab === tabId;
 
@@ -194,11 +220,11 @@ export const ReportView = ({ report, onReset }) => {
   return (
     <div className="space-y-6">
       {/* Consulting Cover Header (Visible in Print / Save as PDF) */}
-      <div className="hidden print:block border-b-2 border-slate-900 pb-6 mb-6 space-y-3">
+      <div className="hidden print:block border-b-2 border-slate-900 pb-6 mb-6 space-y-3" aria-hidden="true">
         <p className="text-xs font-bold uppercase tracking-widest text-blue-700">
-          AI Startup Idea Validator &bull; Strategic Consulting Dossier (v1.0)
+          AI Startup Idea Validator &bull; Strategic Consulting Dossier (v1.1)
         </p>
-        <h1 className="text-3xl font-bold text-slate-900">{report.title || 'Startup Validation Report'}</h1>
+        <p className="text-3xl font-bold text-slate-900">{report.title || 'Startup Validation Report'}</p>
         <div className="flex flex-wrap gap-6 text-xs text-slate-600 pt-1">
           <span><strong>Date:</strong> {printDate}</span>
           <span><strong>Sector:</strong> {report.industry || 'Technology & Services'}</span>
@@ -317,21 +343,22 @@ export const ReportView = ({ report, onReset }) => {
       {/* Focused Consulting Section Switcher */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-sm flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 no-print">
         <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Report Sections">
-          {WORKSPACE_TABS.map((tab) => {
+          {WORKSPACE_TABS.map((tab, index) => {
             const isSelected = activeWorkspaceTab === tab.id;
             return (
               <button
                 key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[index] = el;
+                }}
+                id={`tab-${tab.id}`}
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                onClick={() => {
-                  setActiveWorkspaceTab(tab.id);
-                  const firstMatch = Object.keys(SECTION_TO_TAB).find(
-                    (secId) => SECTION_TO_TAB[secId] === tab.id
-                  );
-                  if (firstMatch) setActiveNavId(firstMatch);
-                }}
+                aria-controls="report-tabpanel-content"
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => selectWorkspaceTab(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, index)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors duration-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                   isSelected
                     ? 'bg-slate-900 text-white shadow-sm'
@@ -356,7 +383,12 @@ export const ReportView = ({ report, onReset }) => {
           onSelectSection={handleSelectNavSection}
         />
 
-        <div className="flex-1 min-w-0 space-y-6 w-full">
+        <div
+          id="report-tabpanel-content"
+          role="tabpanel"
+          aria-labelledby={`tab-${activeWorkspaceTab}`}
+          className="flex-1 min-w-0 space-y-6 w-full"
+        >
           {/* 1. EXECUTIVE SUMMARY (Single-screen decision memo) */}
           <div
             id="report-exec-summary"
@@ -750,6 +782,9 @@ export const ReportView = ({ report, onReset }) => {
                 )}
             </div>
           </div>
+
+          {/* Non-intrusive Report Feedback Capture */}
+          <ReportFeedbackBar reportId={report.id} reportTitle={report.title} />
         </div>
       </div>
     </div>

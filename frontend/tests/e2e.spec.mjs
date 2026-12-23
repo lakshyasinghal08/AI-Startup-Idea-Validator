@@ -47,6 +47,12 @@ const MOCK_VALIDATE_RESPONSE = {
       som: '$95M Initial Specialty Practice Wedge',
       cagr: '15.2% CAGR',
       evidence_confidence: 'High',
+      evidence_note:
+        'Backed by 2 retrieved market/competitor sources with published pricing and growth benchmarks.',
+      source_urls: ['https://www.phreesia.com', 'https://intakeq.com'],
+      missing_evidence: [
+        'Primary clinic buyer willingness-to-pay interviews still needed for final $149/mo tier validation.',
+      ],
       customer_segments: ['Multi-physician family clinics', 'Urgent care practices'],
     },
     competitor_analysis: {
@@ -306,12 +312,28 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
     await page.route('**/api/v1/advisor/chat', async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_ADVISOR_REPLY) });
     });
+    await page.route('**/api/v1/feedback/**', async (route) => {
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          feedback_id: 'fb_e2e_01',
+          report_id: 'idea_e2e_01',
+          helpful: true,
+          recorded_at: '2026-12-23T00:00:00+00:00',
+        }),
+      });
+    });
 
     // 1. Landing Page Desktop
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Validate Your Startup Idea/i })).toBeVisible();
     await expect(page.getByText('Example Output Preview')).toBeVisible();
     await saveScreenshot(page, '01-landing-desktop.png');
+    if (process.env.PLAYWRIGHT_VISUAL === '1') {
+      await expect(page).toHaveScreenshot('landing-desktop.png');
+    }
 
     // Navigate via sample pill on /validator
     await page.goto('/validator');
@@ -336,14 +358,26 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
     await expect(page.getByRole('heading', { name: 'ClinicTriage AI' })).toBeVisible();
     await expect(page.getByText('1. Executive Summary')).toBeVisible();
     await expect(page.getByText('Verdict:').or(page.getByText('Proceed').first())).toBeVisible();
+
+    // Open AI Transparency & Evidence Drawer
+    await page.getByRole('button', { name: /Sources, Confidence & Missing Evidence/i }).click();
+    await expect(page.getByText(/Why This Confidence \(High\)/i)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'phreesia.com' })).toBeVisible();
+    await expect(page.getByText(/Primary clinic buyer willingness-to-pay/i)).toBeVisible();
     await saveScreenshot(page, '03-report-overview-desktop.png');
 
     // Expand Investor & Founder Lens
     await page.getByRole('button', { name: /Investor & Founder Lens/i }).click();
     await expect(page.getByText(/Venture Capital Diligence/i)).toBeVisible();
 
-    // 4. Switch to Market & Competitors Tab
-    await page.getByRole('tab', { name: '2. Market & Competitors' }).click();
+    // WCAG Keyboard Navigation across Report Tabs (ArrowRight -> Tab 2)
+    const firstTab = page.getByRole('tab', { name: '1. Executive Overview' });
+    await firstTab.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: '2. Market & Competitors' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
     await expect(page.getByText('Market Opportunity Funnel Indicator')).toBeVisible();
     await expect(page.getByText('Competitive Positioning Map')).toBeVisible();
     await page.getByRole('button', { name: /Compare Side-by-Side/i }).click();
@@ -362,11 +396,15 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
     await expect(page.getByText(/12\. Next 7-30-90 Day Execution Roadmap/i)).toBeVisible();
     await saveScreenshot(page, '05-report-execution-roadmap.png');
 
-    // 7. Advisor Tab + Suggested Founder Prompt Click
+    // 7. Advisor Tab + Suggested Founder Prompt Click + Optional Feedback Loop
     await page.getByRole('tab', { name: '5. Advisor & Verdict' }).click();
     await expect(page.getByText(/Ask Your AI Startup Advisor/i)).toBeVisible();
     await page.getByRole('button', { name: 'What should I build first?' }).click();
     await expect(page.getByText(/Adaptive SMS\/Web Intake Flow/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Helpful', exact: true }).click();
+    await page.getByLabel('What should improve? (Optional)').fill('Clear wedge and actionable 6-week MVP plan.');
+    await page.getByRole('button', { name: 'Submit Feedback' }).click();
+    await expect(page.getByText(/Thank you! Your feedback has been recorded/i)).toBeVisible();
     await saveScreenshot(page, '06-advisor-panel.png');
 
     // 8. Export Verification (Markdown Download)

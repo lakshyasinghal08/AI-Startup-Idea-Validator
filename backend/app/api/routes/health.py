@@ -42,7 +42,7 @@ def check_health() -> dict[str, Any]:
         "status": "healthy",
         "app_name": settings.APP_NAME,
         "environment": settings.ENVIRONMENT,
-        "version": "1.0.0",
+        "version": "1.1.0",
         "timestamp": datetime.now(UTC).isoformat(),
     }
 

@@ -62,6 +62,14 @@ export const ideaApi = {
   clearAdvisorSession: async (sessionId) => {
     return apiClient.delete(`/advisor/session/${encodeURIComponent(sessionId)}`);
   },
+
+  /**
+   * Submit optional report quality & accuracy feedback
+   * @param {Object} payload - { report_id, helpful, rating?, inaccurate_sections?, comment? }
+   */
+  submitFeedback: async (payload) => {
+    return apiClient.post('/feedback/', payload);
+  },
 };
 
 export default ideaApi;
