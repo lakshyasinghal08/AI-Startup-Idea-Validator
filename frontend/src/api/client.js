@@ -30,14 +30,38 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
+    const status = error.response?.status;
+    const isTimeout = error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '');
+    const isNetwork = !error.response && /network error|failed to fetch/i.test(error.message || '');
+
+    let friendlyMessage =
+      error.response?.data?.error ||
+      error.response?.data?.message ||
+      error.response?.data?.detail ||
+      error.message ||
+      'An unexpected error occurred';
+
+    let category = 'server';
+    if (isTimeout) {
+      category = 'timeout';
+      friendlyMessage =
+        'Analysis timed out while waiting for multi-agent synthesis. Your input is preserved — please retry.';
+    } else if (isNetwork) {
+      category = 'network';
+      friendlyMessage =
+        'Unable to reach the validation backend. Confirm the API server is running and reachable, then retry.';
+    } else if (status === 429) {
+      category = 'rate_limit';
+      friendlyMessage =
+        'AI provider rate limit reached momentarily. Wait 15 seconds and click Retry.';
+    } else if (status === 400 || status === 422) {
+      category = 'validation';
+    }
+
     const errorPayload = {
-      message:
-        error.response?.data?.error ||
-        error.response?.data?.message ||
-        error.response?.data?.detail ||
-        error.message ||
-        'An unexpected error occurred',
-      status: error.response?.status,
+      message: friendlyMessage,
+      category,
+      status,
       errors: error.response?.data?.errors || null,
     };
     return Promise.reject(errorPayload);

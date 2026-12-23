@@ -1,25 +1,43 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckSquare, Compass, Grid, Layers, MessageSquare, Rocket, ShieldAlert, Swords, TrendingUp } from 'lucide-react';
+import {
+  Award,
+  Calendar,
+  Compass,
+  FileText,
+  Gauge,
+  Grid,
+  Layers,
+  ListChecks,
+  MessageSquare,
+  Rocket,
+  ShieldAlert,
+  Sparkles,
+  Swords,
+  TrendingUp,
+} from 'lucide-react';
 
 export const REPORT_SECTIONS = [
-  { id: 'report-overview', label: 'Overview', icon: Compass },
-  { id: 'report-market', label: 'Market', icon: TrendingUp },
-  { id: 'report-competitors', label: 'Competitors', icon: Swords },
-  { id: 'report-swot', label: 'SWOT', icon: Grid },
-  { id: 'report-recommendations', label: 'Recommendations', icon: CheckSquare },
-  { id: 'report-risks', label: 'Risks', icon: ShieldAlert },
-  { id: 'report-mvp', label: 'MVP Roadmap', icon: Layers },
-  { id: 'report-gtm', label: 'Go-To-Market', icon: Rocket },
-  { id: 'report-conclusion', label: 'Conclusion', icon: Award },
-  { id: 'report-advisor', label: 'Advisor', icon: MessageSquare },
+  { id: 'report-exec-summary', label: '1. Executive Summary', icon: Compass },
+  { id: 'report-overview', label: '2. Startup Overview', icon: FileText },
+  { id: 'report-opportunity', label: '3. Opportunity Snapshot', icon: Sparkles },
+  { id: 'report-market', label: '4. Market Analysis', icon: TrendingUp },
+  { id: 'report-competitors', label: '5. Competitors', icon: Swords },
+  { id: 'report-swot', label: '6. SWOT Analysis', icon: Grid },
+  { id: 'report-scorecard', label: '7. Business Scorecard', icon: Gauge },
+  { id: 'report-mvp', label: '8. MVP Roadmap', icon: Layers },
+  { id: 'report-gtm', label: '9. Go-To-Market', icon: Rocket },
+  { id: 'report-risks', label: '10. Risks & Assumptions', icon: ShieldAlert },
+  { id: 'report-priority', label: '11. Priority Plan', icon: ListChecks },
+  { id: 'report-roadmap', label: '12. 30-60-90 Roadmap', icon: Calendar },
+  { id: 'report-advisor', label: '13. AI Advisor', icon: MessageSquare },
+  { id: 'report-conclusion', label: '14. Final Verdict', icon: Award },
 ];
 
 /**
- * Isolated sticky navigation component managing scroll-spy state locally
- * so scroll events do not trigger re-renders of the entire report body.
+ * Isolated sticky navigation component synchronizing scroll-spy and workspace tabs.
  */
 export const ReportNavigation = ({ variant = 'desktop', activeSectionId, onSelectSection }) => {
-  const [scrollSection, setScrollSection] = useState('report-overview');
+  const [scrollSection, setScrollSection] = useState('report-exec-summary');
   const activeSection = activeSectionId || scrollSection;
 
   useEffect(() => {
@@ -48,10 +66,7 @@ export const ReportNavigation = ({ variant = 'desktop', activeSectionId, onSelec
     if (onSelectSection) {
       onSelectSection(id);
     } else {
-      const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -91,10 +106,10 @@ export const ReportNavigation = ({ variant = 'desktop', activeSectionId, onSelec
     <aside className="hidden lg:block w-56 flex-shrink-0 sticky top-24 no-print">
       <nav
         aria-label="Report Table of Contents"
-        className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-sm space-y-1"
+        className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-sm space-y-0.5"
       >
         <p className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          Report Sections
+          Report Contents
         </p>
         {REPORT_SECTIONS.map((sec) => {
           const Icon = sec.icon;
@@ -105,14 +120,14 @@ export const ReportNavigation = ({ variant = 'desktop', activeSectionId, onSelec
               type="button"
               aria-current={isActive ? 'location' : undefined}
               onClick={() => scrollToSection(sec.id)}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 isActive
                   ? 'bg-blue-50 text-blue-700 font-semibold'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <Icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-              <span>{sec.label}</span>
+              <Icon className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+              <span className="truncate">{sec.label}</span>
             </button>
           );
         })}
