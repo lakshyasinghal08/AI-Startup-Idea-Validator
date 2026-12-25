@@ -192,13 +192,17 @@ Implemented in Milestone 3 (`backend/app/schemas/idea_schema.py`):
 * **`MVPRecommendationOutput`:** `core_value_proposition`, MoSCoW feature lists (`must_have_features`, `should_have_features`, `could_have_features`, `wont_have_features`), `recommended_development_priority`, `suggested_tech_stack`, `estimated_mvp_timeline`, `validation_metrics`, and `success_criteria`.
 * **`GoToMarketStrategyOutput`:** 16 strongly typed launch sections (`executive_gtm_summary`, `ideal_customer_profile`, `beachhead_market`, `customer_segments`, `positioning_statement`, `unique_selling_proposition`, `pricing_strategy`, `customer_acquisition_channels`, `marketing_strategy`, `sales_strategy`, `launch_plan`, `first_100_customers_strategy`, `growth_roadmap`, `key_business_kpis`, `risks_during_launch`, `success_metrics`).
 * **`AdvisorChatRequest` & `ConversationalAdvisorOutput`:** Request (`session_id`, `message`, optional `report_context`) and response (`success`, `answer`, `referenced_sections`, `actionable_next_steps`, `follow_up_questions`, `follow_up_prompts`) for cached session Q&A.
-* **`IdeaValidationResponse`:** Includes backward-compatible Milestone 1–2 fields plus optional `mvp_recommendations`, `gtm_strategy`, and `advisor_context`.
+* **`IdeaValidationResponse`:** Includes backward-compatible Milestone 1–2 fields plus optional `mvp_recommendations`, `gtm_strategy`, `strategic_decision`, and `advisor_context`.
 
-Planned for Milestones 4–5:
+---
 
-1. **Persistent Database Entities (PostgreSQL via SQLAlchemy 2.0):**
-   * `StartupIdeaEntity`, `SearchResultCacheEntity`, and `ValidationReportEntity`.
-2. **User Authentication & Workspaces:**
-   * OAuth2 JWT accounts and persistent saved report history.
-3. **Extended Presentation Exports:**
-   * Slide deck and DOCX export models alongside existing Markdown/Print/PDF support.
+## 6. Milestone 4 Schemas & Security Constraints
+
+Added in Milestone 4 (`backend/app/schemas/idea_schema.py`):
+* **Input Hardening (`IdeaCreateRequest`):** `max_length=5000` on `idea`, `description`, `problem_statement`, `solution`, `additional_info`; `max_length=300` on `monetization_model` & `estimated_budget`; `sanitize_untrusted_text()` stripping control bytes/LLM delimiters; minimum `5` alphanumeric characters enforced.
+* **`StrategicDecisionBrief` (`DecisionEngine`):** Bundles `ExecutiveDecisionSummary` (`verdict`, `verdict_confidence`, `should_proceed_rationale`, priorities, critical assumptions), `list[PrioritizedDecisionItem]`, `list[BusinessScorecardItem]` (11 dimensions with `tier_level` `1..5`), `InvestorIntelligence`, `FounderPlaybookBrief`, and `ConsistencyReport` (`conflicts_detected`, `issues`).
+* **`ReportFeedbackRequest` & `ReportFeedbackResponse`:** Captures optional `report_id`, `helpful`, `rating` (`1..5`), `inaccurate_sections` (`<= 14`), and `comment` (`max_length=1500`) recorded in `InMemoryFeedbackRepository`.
+
+Planned for Milestone 5:
+1. **Persistent Database Entities (PostgreSQL via SQLAlchemy 2.0):** `StartupIdeaEntity`, `SearchResultCacheEntity`, `ValidationReportEntity`, and `FeedbackRepository` SQL backing.
+2. **User Authentication & Workspaces:** OAuth2 JWT accounts and persistent saved report history.

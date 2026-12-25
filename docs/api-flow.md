@@ -1,155 +1,140 @@
-# API Flow and Contract Specifications
+# API Contract & Protocol Reference (v1.2.0)
 
-## 1. Overview
-This document specifies the RESTful API communication protocol between the React 19 Frontend and the FastAPI Backend service for the Startup Idea Validator.
+## 1. Base URL, Versioning & Middleware Behavior
 
-Base URL: `/api/v1`
-
----
-
-## 2. API Endpoints Summary
-
-| Method | Endpoint | Description | Status |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/health/` | Service health status, environment, and timestamp | Complete |
-| `POST` | `/api/v1/idea/validate` | Trigger full 7-stage validation pipeline (`Idea` → `Search` → `Market` → `Competitor` → `SWOT` → `MVP` → `Go-To-Market`) and cache advisor session | Complete |
-| `GET` | `/api/v1/idea/{idea_id}` | Retrieve past idea validation consulting dossier | Complete (In-Memory) |
-| `POST` | `/api/v1/search/market` | Trigger direct market search query via Tavily | Complete |
-| `POST` | `/api/v1/advisor/chat` | Conversational follow-up Q&A backed strictly by cached `PipelineContext` (alias: `POST /advisor/chat`) | Complete |
-| `GET` | `/api/v1/advisor/session/{session_id}` | Inspect cached advisor session availability and conversation history | Complete |
-| `DELETE` | `/api/v1/advisor/session/{session_id}` | Clear advisor chat history while retaining cached report context | Complete |
+- **Primary Prefix:** `/api/v1` (all routers also mounted at root `/` as backward-compatible aliases).
+- **CORS:** Configured origins (`FRONTEND_URL`, localhost `5173`/`3000`, `https://ai-startup-idea-validator-zeta.vercel.app`) plus regex `https://.*\.vercel\.app`. Allowed methods: `GET`, `POST`, `DELETE`, `OPTIONS`. Exposes `X-Request-ID` and `X-Response-Time-Ms`.
+- **Observability & Security Headers (Attached to Every Response):**
+  - `X-Request-ID`: Echoes valid client `[A-Za-z0-9._-]{4,64}` header or generates `req_<12-hex>`.
+  - `X-Response-Time-Ms`: Total request processing duration in milliseconds.
+  - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=()`.
+- **Rate Limiting (`RATE_LIMIT_ENABLED=true`, bypassed in `ENVIRONMENT=test`):**
+  - `20 req / 60s` per client IP for `/idea/validate` & `/advisor/chat`; `120 req / 60s` for general endpoints -> returns `429 Too Many Requests` with `Retry-After`.
 
 ---
 
-## 3. Request-Response Sequence
+## 2. Endpoint Summary
+
+| Method | Endpoint (+ Alias) | Purpose | Success Code |
+| :--- | :--- | :--- | :---: |
+| `GET` | `/api/v1/health/` (`/health/`) | Service liveness & non-sensitive LLM/Tavily readiness flags | `200` |
+| `POST` | `/api/v1/idea/validate` (`/idea/validate`) | Run full 7-stage pipeline + `DecisionEngine` + `ReportAgent` & cache Advisor session | `200` |
+| `GET` | `/api/v1/idea/{idea_id}` (`/idea/{idea_id}`) | Retrieve cached validation dossier (`200` sample fallback for unknown non-`not_found` IDs; `404` on `not_found`) | `200` |
+| `POST` | `/api/v1/search/market` (`/search/market`) | Direct live Tavily search query | `200` |
+| `POST` | `/api/v1/advisor/chat` (`/advisor/chat`) | Follow-up strategic Q&A over cached `PipelineContext` (supports `report_context` fallback) | `200` |
+| `GET` | `/api/v1/advisor/session/{session_id}` | Inspect cached advisor session existence & message history | `200` |
+| `DELETE` | `/api/v1/advisor/session/{session_id}` | Clear advisor chat history while retaining cached dossier context | `200` |
+| `POST` | `/api/v1/feedback/` (`/feedback/`) | Store optional founder report feedback, rating (1–5), and flagged sections | `201` |
+| `GET` | `/api/v1/feedback/{report_id}` (`/feedback/{report_id}`) | Retrieve recorded feedback items for a report ID | `200` |
+
+---
+
+## 3. Sequence Diagram
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Founder as Startup Founder
-    participant UI as React Frontend
+    actor Founder
+    participant UI as React SPA
+    participant MW as Security & Request-ID Middleware
     participant Orch as ValidationOrchestrator
-    participant Upstream as Idea -> Search -> Market -> Competitor -> SWOT -> MVP -> GTM
-    participant Report as ReportAgent
-    participant Cache as AdvisorService (PipelineContext Cache)
-    participant Advisor as AdvisorAgent
+    participant Agents as Idea -> Search -> Market -> Comp -> SWOT -> MVP -> GTM
+    participant DE as DecisionEngine & ReportAgent
+    participant Cache as AdvisorService / Report Cache
+    participant FB as FeedbackService
 
-    Founder->>UI: Enter startup idea & click Validate
-    UI->>Orch: POST /api/v1/idea/validate { "idea": "..." }
-    Orch->>Upstream: Execute sequential agents through PipelineContext
-    Upstream-->>Orch: Market, Competitor, SWOT, MVPRecommendationOutput & GoToMarketStrategyOutput
-    Orch->>Report: Compile validation dossier & scores
-    Report->>Cache: store_session(session_id, PipelineContext, report)
-    Cache-->>UI: 200 OK (ApiResponse[IdeaValidationResponse])
+    Founder->>UI: Submit startup idea
+    UI->>MW: POST /api/v1/idea/validate
+    MW->>Orch: Bind X-Request-ID, check rate limit
+    Orch->>Agents: Execute 7 stages via PipelineContext
+    Agents-->>DE: Market, Competitor, SWOT, MVP, GTM
+    DE->>Cache: Compile verdict-aligned report & store session
+    Cache-->>UI: 200 OK ApiResponse[IdeaValidationResponse] (+ X-Request-ID)
 
-    Founder->>UI: Ask follow-up question in "Ask Your AI Startup Advisor"
+    Founder->>UI: Ask strategic follow-up
     UI->>Cache: POST /api/v1/advisor/chat { session_id, message }
-    Cache->>Advisor: answer using cached PipelineContext + history (zero Tavily calls)
-    Advisor-->>UI: 200 OK (ConversationalAdvisorOutput)
+    Cache-->>UI: 200 OK ConversationalAdvisorOutput (0 Tavily calls)
+
+    Founder->>UI: Submit rating / section flag
+    UI->>FB: POST /api/v1/feedback/ { report_id, helpful, ... }
+    FB-->>UI: 201 Created ReportFeedbackResponse
 ```
 
 ---
 
-## 4. API Request & Response Schemas
+## 4. Detailed Endpoint Contracts
 
-### 4.1 Health Check Endpoint
-- **Endpoint**: `GET /api/v1/health/`
-- **Response**:
+### 4.1 `GET /api/v1/health/`
+**Response (`200 OK`):**
 ```json
 {
   "status": "healthy",
-  "app_name": "AI Startup Idea Validator",
-  "environment": "development",
-  "version": "1.0.0",
-  "timestamp": "2026-11-19T21:30:00Z"
+  "app_name": "AI-Startup-Idea-Validator",
+  "environment": "production",
+  "version": "1.2.0",
+  "timestamp": "2026-12-25T04:30:00+00:00",
+  "checks": {
+    "api": "up",
+    "llm_configured": true,
+    "search_configured": true
+  }
 }
 ```
 
-### 4.2 Validate Idea Endpoint (Single Input UX)
-- **Endpoint**: `POST /api/v1/idea/validate`
-- **Request Body**:
+### 4.2 `POST /api/v1/idea/validate`
+- **Validation Rules (`IdeaCreateRequest`):** `idea` / `description` / `problem_statement` / `solution` / `additional_info` bounded at `max_length=5000`; stripped of ASCII control chars and prompt delimiter tokens (`sanitize_untrusted_text`); must contain at least `5` alphanumeric characters or return `422`.
+- **Request:**
 ```json
 {
-  "idea": "I want to build an AI platform that helps students prepare for interviews."
+  "idea": "An AI pre-visit patient symptom intake platform for independent clinics priced at $149/clinic/mo."
 }
 ```
-*(Also supports optional composite fields `title`, `description`, `target_market` for backward compatibility).*
+- **Response (`200 OK`):** `ApiResponse[IdeaValidationResponse]` wrapping `success`, `message`, `errors: null`, and `data` containing `id`, `title`, `scores`, `executive_summary`, `startup_overview`, `problem_statement`, `proposed_solution`, `target_customers`, `market_research`, `market_trends`, `market_analysis` (with `source_urls`, `evidence_confidence`, `evidence_note`, `missing_evidence`, `uncertainty_note`), `competitor_analysis`, `swot_analysis`, `opportunities`, `risks`, `recommendations`, `mvp_recommendations`, `gtm_strategy`, `strategic_decision`, `advisor_context`, and `final_conclusion`.
 
-- **Response Envelope**:
+### 4.3 `POST /api/v1/advisor/chat`
+- **Request (`AdvisorChatRequest`):** `session_id` (`1..120` chars), `message` (`1..2000` chars), optional `report_context` dict fallback.
+- **Response (`200 OK` — `ConversationalAdvisorOutput`):** `success`, `answer`, `referenced_sections`, `actionable_next_steps`, `follow_up_questions` (synced with `follow_up_prompts`).
+
+### 4.4 `POST /api/v1/feedback/` & `GET /api/v1/feedback/{report_id}`
+- **POST Request (`ReportFeedbackRequest`):**
 ```json
 {
-  "success": true,
-  "data": {
-    "id": "idea_e3f89a1b",
-    "title": "AI Student Interview Preparation Platform",
-    "status": "completed",
-    "scores": {
-      "overall": 82.8,
-      "feasibility": 85.0,
-      "market_demand": 82.0,
-      "uniqueness": 81.0
-    },
-    "executive_summary": "Executive Validation Dossier: Demonstrates solid market fundamentals and addressable competitive moats...",
-    "idea_overview": "An automated workflow platform serving high-growth EdTech & Career Tech segments...",
-    "problem_statement": "Students lack access to affordable, realistic technical and behavioral mock interview feedback...",
-    "proposed_solution": "An intelligent simulator providing real-time evaluation, domain-specific questions, and tailored coaching...",
-    "target_customers": "College students, boot camp graduates, career switchers, and university placement teams...",
-    "market_analysis": {
-      "tam": "$8.5B Global EdTech / Career Market",
-      "sam": "$1.9B Target Higher Ed & Graduate Segment",
-      "som": "$140M Realistic Beachhead",
-      "cagr": "15.8% CAGR",
-      "demand_drivers": "Accelerating migration toward remote hiring and AI preparation tooling."
-    },
-    "competitor_analysis": {
-      "direct_competitors": [
-        {"name": "Pramp / Exponent", "vulnerability": "High hourly human coaching rates"},
-        {"name": "LeetCode / HackerRank", "vulnerability": "Code focus only, lacks behavioral feedback"}
-      ],
-      "indirect_competitors": ["Informal peer practice", "Career center advisors"],
-      "defensive_moats": ["Proprietary candidate outcome telemetry and institution LMS integrations"]
-    },
-    "swot_analysis": {
-      "strengths": ["Clear value proposition", "Favorable freemium unit economics", "Automated delivery"],
-      "weaknesses": ["Early brand obscurity", "Initial distribution dependency"],
-      "opportunities": ["Global university cohort licensing", "Direct applicant tracking system integrations"],
-      "threats": ["Incumbent bundling", "Model provider price shifts"]
-    },
-    "business_opportunities": [
-      "Beachhead expansion via viral student referral loops",
-      "University career services institutional multi-seat licensing"
-    ],
-    "potential_risks": [
-      "Customer acquisition friction without organic viral loops",
-      "Incumbent feature additions"
-    ],
-    "recommendations": [
-      "Phase 1: Conduct 25 student discovery interviews",
-      "Phase 2: Launch functional MVP for behavioral interviews",
-      "Phase 3: Secure 3 university career center pilot partnerships"
-    ],
-    "overall_validation_score": 82.8,
-    "final_conclusion": "Strategic Verdict: Highly Viable with defined execution milestones."
-  },
-  "message": "Idea validated successfully via multi-agent pipeline",
-  "errors": null
+  "report_id": "idea_e3f89a1b",
+  "helpful": true,
+  "rating": 5,
+  "inaccurate_sections": ["Market Analysis"],
+  "comment": "Verify local clinic SAM estimate."
 }
 ```
+- **POST Response (`201 Created`):** `{"success": true, "feedback_id": "fb_a1b2c3d4", "report_id": "idea_e3f89a1b", "helpful": true, "recorded_at": "...", "message": "Feedback recorded. Thank you for helping improve validation accuracy."}`
+- **GET Response (`200 OK`):** `{"success": true, "report_id": "idea_e3f89a1b", "count": 1, "items": [...]}`
 
 ---
 
-## 5. Error Handling Protocol
-All errors return standardized HTTP status codes along with a structured response payload:
+## 5. Standard Error Responses
+
+- **HTTP `400 Bad Request` / `404 Not Found` / `500 Internal Server Error` / `502 Bad Gateway`** (`http_exception_handler` in `main.py`):
 ```json
 {
-  "success": false,
-  "data": null,
-  "message": "Validation failure or missing required fields",
-  "errors": [
+  "error": "GROQ_API_KEY not configured."
+}
+```
+- **HTTP `422 Unprocessable Entity` (Pydantic Request Validation Failure):**
+```json
+{
+  "detail": [
     {
-      "field": "idea",
-      "message": "Startup idea description or title must be provided."
+      "type": "value_error",
+      "loc": ["body"],
+      "msg": "Value error, Please provide at least 5 alphanumeric characters describing your startup idea."
     }
   ]
 }
 ```
+- **HTTP `429 Too Many Requests` (Sliding-Window Rate Limit):**
+```json
+{
+  "error": "Too many requests. Please wait before retrying."
+}
+```
+*(Returned with `Retry-After: <seconds>` header and `X-Request-ID`.)*

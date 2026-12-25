@@ -48,7 +48,7 @@ The system is deployed and fully accessible in production across independent clo
 | **Milestone 1** | Decoupled client-server architecture, single-input UI, `IdeaAgent` extraction, `SearchAgent` live Tavily queries, strict error validation, zero synthetic data, and GitHub Actions CI. | Sprint 1 | ✅ **Completed** |
 | **Milestone 2** | Multi-Agent Intelligence Pipeline: `MarketAgent` quantitative sizing/trends, `CompetitorAgent` real competitor benchmarking, `SWOTAgent` 4-quadrant strategic matrix, `ReportAgent` 16-section dossier synthesis, Vercel SPA routing, and live staging on Render. | Sprint 2 | ✅ **Completed** |
 | **Milestone 3** | Orchestrated Multi-Agent Intelligence & Advisory: `ValidationOrchestrator` + `PipelineContext`, LLM-backed `SWOTAgent`, lean `MVPRecommendationAgent`, `GoToMarketStrategyAgent`, `DecisionEngine` (11-factor scorecard, consistency audit & Investor/Founder insights), `AdvisorService` + `AdvisorAgent` (`POST /api/v1/advisor/chat`), 14-section React dashboard, exports & Release `v1.1.0` AI Transparency (`source_urls`, `missing_evidence`) + `/api/v1/feedback/` + `CONTRIBUTING.md` + cross-browser CI. | Sprint 3 | ✅ **Completed** |
-| **Milestone 4** | Downloadable PDF/DOCX consulting reports, interactive investor pitch decks, and dynamic market telemetry charts. | Sprint 4 | 📅 **Backlog** |
+| **Milestone 4** | Production Quality, Report Delivery & AI Optimization (`M4.1–M4.5`): `ReportAgent` verdict/consistency alignment, formatted Markdown/Print/PDF exports, 5-domain E2E QA & failure recovery, 6-step prompt reasoning & token optimization, 7-factor Verdict logic, Security/Observability (`X-Request-ID`, `429`), and complete engineering docs (`v1.2.0`). | Sprint 4 | ✅ **Completed** |
 | **Milestone 5** | Persistent PostgreSQL storage, SQLAlchemy ORM, OAuth2 user authentication, team collaboration workspaces, and saved report history. | Sprint 5 | 📅 **Backlog** |
 
 ---
@@ -357,6 +357,7 @@ AI-Startup-Idea-Validator/
 │   │   └── prompt.py              # Master system prompts & grounding directives
 │   │
 │   ├── tests/
+│   │   ├── conftest.py            # Per-test rate-limiter isolation fixture
 │   │   ├── test_health.py         # Health, route registration & validation controller tests
 │   │   ├── test_idea_agent.py     # IdeaAgent unit tests
 │   │   ├── test_market_agent.py   # MarketAgent unit tests & schema enforcement
@@ -370,6 +371,9 @@ AI-Startup-Idea-Validator/
 │   │   ├── test_decision_support_suite.py # DecisionEngine & consistency audit tests
 │   │   ├── test_feedback_and_transparency.py # Feedback API, source_urls & advisor trade-off tests
 │   │   ├── test_security_and_observability.py # Security headers, rate limit, sanitization & request ID tests
+│   │   ├── test_milestone4_report_quality.py # M4.1 5-domain report synthesis & sparse-evidence tests
+│   │   ├── test_qa_end_to_end_and_failures.py # M4.3 end-to-end API journey & simulated outage tests
+│   │   ├── test_m44_prompt_and_decision_optimization.py # M4.4 prompts, search queries, spam filter & 7-factor verdict tests
 │   │   └── manual/test_llm_manual.py # Standalone manual LLM smoke script
 │   │
 │   ├── requirements.txt           # Production Python dependencies
@@ -426,17 +430,21 @@ AI-Startup-Idea-Validator/
 │   ├── m44-ai-optimization-report.md # M4.4 prompt audit, query tuning & verdict logic
 │   ├── final-acceptance-report.md # Final acceptance checklist, branding & readiness score
 │   ├── research-note.md           # Business frameworks & search API analysis
-│   ├── architecture.md            # Clean Architecture specification
-│   ├── agent-design.md            # Multi-agent coordination blueprint
-│   ├── api-flow.md                # API endpoints & execution flow guide
-│   ├── data-models.md             # Pydantic domain models & schemas
+│   ├── architecture.md            # Clean Architecture & middleware specification (v1.2.0)
+│   ├── agent-design.md            # Multi-agent & DecisionEngine subsystem contracts
+│   ├── prompt-and-ai-guide.md     # M4.4 system prompts, 6-step reasoning & anti-hallucination rules
+│   ├── decision-engine-guide.md   # 11-factor Scorecard, 7 contradiction rules & verdict calibration
+│   ├── api-flow.md                # REST endpoints, headers, rate limits & error envelopes
+│   ├── data-models.md             # Pydantic v2 domain models & security schemas
+│   ├── testing-guide.md           # Pytest, Ruff, Pyright, Playwright & Chrome CDP testing guide
+│   ├── remaining-online-validation.md # Pending live Render, Vercel, Groq, Tavily & Lighthouse checks
 │   ├── milestone-1.md             # Milestone 1 overview
 │   ├── milestone-3-architecture.md # Milestone 3 orchestrator & advisor design
 │   ├── sample_validation_report.md # Cross-industry E2E validation results
 │   ├── staging-deployment.md      # Deployment setup and verification guide
-│   └── release-checklist.md       # Production release QA checklist (v1.1.0)
+│   └── release-checklist.md       # Production release QA checklist (v1.2.0)
 │
-├── CHANGELOG.md                   # Semantic version history (v1.0.0 -> v1.1.0)
+├── CHANGELOG.md                   # Semantic version history (v1.0.0 -> v1.2.0)
 ├── CONTRIBUTING.md                # Contributor setup, architecture rules & PR checklist
 ├── render.yaml                    # Render Infrastructure as Code configuration
 ├── vercel.json                    # Root Vercel SPA routing configuration
@@ -514,7 +522,9 @@ npm --prefix frontend run build
 npm --prefix frontend run test:e2e
 ```
 
-### Test Coverage Highlights (136 Backend Scenarios Passed)
+### Test Coverage Highlights (144 Backend Scenarios Passed)
+- **M4.4 Prompt, Search & Decision Optimization (`test_m44_prompt_and_decision_optimization.py`):** Asserts 6-step reasoning chain, duplicate Competitor schema removal, 6-domain Tavily query quality, job-board domain filtering, descending relevance ranking, Contradiction Rule #7, and 7-factor Verdict calibration.
+- **M4.1 Report Consistency & Reliability (`test_milestone4_report_quality.py`):** Asserts 5-domain dossier compilation, SWOT/Market non-duplication, `"Limited"` evidence caveats, and strict verdict alignment.
 - **End-to-End QA & Failure Resilience (`test_qa_end_to_end_and_failures.py`):** Asserts full API journey (`Health -> Validate -> Cached Report -> Advisor -> Feedback`), duplicate & Unicode payloads, symbols-only/empty/2-char HTTP `422` guards (`0` LLM calls), and clean `400`/`502`/`500` error + partial-failure degradation.
 - **Security & Observability (`test_security_and_observability.py`):** Asserts ASCII control/delimiter sanitization, oversized `5000+` char HTTP `422` guards, sliding-window `429` rate limiting + `Retry-After`, security response headers (`nosniff`, `DENY`, `Permissions-Policy`), and `X-Request-ID` tracing.
 - **Feedback & AI Transparency (`test_feedback_and_transparency.py`):** Asserts `POST /api/v1/feedback/` (`201 Created`) & `GET /api/v1/feedback/{report_id}`, HTTP `422` validation guards, `source_urls`/`evidence_note`/`missing_evidence` propagation in `ReportAgent`, and Advisor trade-off/failure-mode directives.
@@ -748,14 +758,18 @@ Developed as part of the **Infosys Springboard Virtual Internship 7.0**. Work al
 └── Conversational Advisor (AdvisorService + AdvisorAgent + UI Chat)
          │
          ▼
-[ Milestone 4: Presentation & Analytics ] 📅
-├── Standalone DOCX & Slidev/Marp pitch deck generator
-└── Interactive market sizing visualization charts
+[ Milestone 4: Report Delivery, Optimization & Documentation (v1.2.0) ] ✅
+├── ReportAgent Consistency Alignment & Sparse-Evidence Disclosure (M4.1)
+├── Formatted Markdown Tables, A4 Print Layout & Export Feedback UX (M4.2)
+├── 5-Domain E2E QA, Input Hardening & Failure Recovery Tests (M4.3)
+├── 6-Step Prompt Reasoning, Query Tuning & 7-Factor Verdict Model (M4.4)
+└── Complete Engineering Architecture, API, AI & Testing Docs (M4.5)
          │
          ▼
 [ Milestone 5: Persistence & Platform Scale ] 📅
 ├── PostgreSQL database with SQLAlchemy ORM
 ├── User authentication (OAuth2 / JWT)
+├── Live telemetry & standalone DOCX / Slide deck exporters
 └── Saved idea history & founder collaborative workspaces
 ```
 
