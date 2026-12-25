@@ -16,11 +16,13 @@ export const ValidatorPage = () => {
   const [report, setReport] = useState(null);
   const [errorInfo, setErrorInfo] = useState(null);
   const autoSubmittedRef = useRef(false);
+  const inFlightRef = useRef(false);
 
   const runValidation = useCallback(async (textToValidate) => {
     const cleaned = (textToValidate || '').trim();
-    if (!cleaned) return;
+    if (!cleaned || inFlightRef.current) return;
 
+    inFlightRef.current = true;
     setLoading(true);
     setErrorInfo(null);
     setReport(null);
@@ -50,6 +52,7 @@ export const ValidatorPage = () => {
         category,
       });
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }, []);

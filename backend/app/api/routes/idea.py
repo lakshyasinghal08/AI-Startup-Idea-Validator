@@ -129,7 +129,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
     gtm_data = orchestrated.get("gtm_strategy")
     strategic_decision = orchestrated.get("strategic_decision")
 
-    # Step 6: Report Synthesis Agent (16 Sections)
+    # Final Report Synthesis Agent aligned with DecisionEngine & AI Transparency
     report_dict = report_agent.compile_report(
         extracted_idea=consolidated_idea,
         search_snippets=search_snippets,
@@ -138,6 +138,7 @@ def validate_idea(payload: IdeaCreateRequest) -> ApiResponse[IdeaValidationRespo
         swot_data=swot_data,
         mvp_data=mvp_data,
         gtm_data=gtm_data,
+        strategic_decision=strategic_decision,
     )
 
     # Build Pydantic Response Models

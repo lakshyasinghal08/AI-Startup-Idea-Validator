@@ -39,11 +39,21 @@
 
 ---
 
-## 5. Resume Bullet Points (Ready to Copy)
+## 5. Role-Specific Resume Descriptions
 
-- **Architected** an orchestrated 7-agent FastAPI & React 19 startup validation platform coordinating Groq LPU inference and 4-query parallel Tavily web search via shared `PipelineContext`, synthesizing 14-section venture dossiers with qualitative 11-factor scorecards.
-- **Engineered** an anti-hallucination and AI transparency layer filtering low-signal domains, surfacing live `source_urls` and explicit `missing_evidence` disclosures, and powering a cache-grounded Conversational Advisor (`POST /api/v1/advisor/chat`) with zero redundant search calls.
-- **Hardened** production reliability and security through correlation `X-Request-ID` context logging, thread-safe sliding-window IP rate limiting (`429`), HTTP security headers, Vite vendor/route code splitting, and 122 automated `pytest` + headless Chrome CDP E2E checks.
+### Option A — AI Engineer Role
+> **AI Startup Idea Validator — Multi-Agent Strategic Decision Platform** *(FastAPI, Groq LPU, Tavily API, Pydantic v2, React 19)*
+> - **Problem & Complexity:** Designed an orchestrated 7-agent venture validation engine eliminating hallucinated market sizing and confirmation bias common in single-prompt LLM workflows.
+> - **Architecture & Impact:** Engineered a sequential `PipelineContext` coordinator driving parallel 4-query live web retrieval, domain-spam filtering, Groq model-cascade failover, truncated-JSON recovery, a cross-stage `DecisionEngine` consistency auditor, and a cache-grounded Conversational Advisor — delivering 14-section consulting dossiers verified by `122` automated tests and Chrome E2E checks.
+
+### Option B — Data Scientist / Applied AI Role
+> **AI Startup Idea Validator — Evidence-Grounded Market Intelligence System** *(Python, Pydantic, NLP Prompting, Tavily Search, FastAPI)*
+> - **Problem & Complexity:** Evaluated and mitigated stochastic LLM fabrication in startup market research (TAM/SAM/SOM sizing, competitor pricing, SWOT risk matrices) across 10+ industry verticals.
+> - **Methodology & Impact:** Built an anti-hallucination verification pipeline (`select_diverse_evidence`, confidence calibration, and explicit `missing_evidence` tracking), structured 11-dimension qualitative scorecards, and an interactive feedback-capture API (`POST /api/v1/feedback/`), reaching `100%` pass rate across multi-domain AI evaluation test suites.
+
+### Option C — Full Stack AI Engineer Role
+> **AI Startup Idea Validator — Production SaaS Decision Workspace** *(React 19, Vite, Tailwind CSS, FastAPI, Render, Vercel)*
+> - **Architecture & Execution:** Delivered an end-to-end AI SaaS platform featuring route/vendor Vite code splitting (`React.lazy` + `manualChunks`), WCAG keyboard-accessible report tabs, one-click Markdown/Print/PDF exporters, correlation `X-Request-ID` logging, sliding-window IP rate limiting (`429`), HTTP security headers, and multi-browser Playwright CI workflows.
 
 ---
 

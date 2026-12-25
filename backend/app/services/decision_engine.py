@@ -202,7 +202,27 @@ class StrategicDecisionEngine:
                 )
             )
 
-        # 6. Evidence Coverage Calibration
+        # 6. High Market Opportunity vs Execution Feasibility / Elevated Risk Check
+        must_haves = mvp_dict.get("must_have_features") or []
+        high_effort_count = sum(
+            1 for f in must_haves if isinstance(f, dict) and str(f.get("implementation_effort", "")).lower() == "high"
+        )
+        tech_risks = [r for r in (swot.get("technical_risks") or []) if isinstance(r, str) and r.strip()]
+        reg_risks = [r for r in (swot.get("regulatory_risks") or []) if isinstance(r, str) and r.strip()]
+        if demand_score >= 80.0 and (high_effort_count >= 2 or len(tech_risks) >= 2 or len(reg_risks) >= 2):
+            issues.append(
+                ConsistencyIssue(
+                    area="Market Opportunity vs Execution Feasibility",
+                    severity="Moderate",
+                    conflict_description=(
+                        f"Market opportunity scores high ({demand_score:.0f}/100), "
+                        "but v1 execution faces elevated technical complexity or regulatory friction."
+                    ),
+                    resolution="De-risk feasibility first using a narrow concierge/smoke-test pilot before building complex integrations or regulated workflows.",
+                )
+            )
+
+        # 7. Evidence Coverage Calibration
         if evidence_info.get("confidence_level") == "Limited":
             issues.append(
                 ConsistencyIssue(
@@ -605,19 +625,38 @@ class StrategicDecisionEngine:
             idea, market, competitor, swot, mvp_dict, gtm_dict, consistency, evidence_info
         )
 
-        # Calibrate strategic Proceed verdict against scorecard & consistency audit
+        # Calibrate strategic Verdict across ALL 7 factors:
+        # Market attractiveness, Competition, Differentiation, Execution complexity,
+        # MVP feasibility (Launch Readiness), Risk, and Evidence confidence.
         by_dim = {item.dimension: item.tier_level for item in scorecard}
         opp_tier = by_dim.get("Opportunity Score", 3)
+        comp_tier = by_dim.get("Competition Intensity", 3)
         diff_tier = by_dim.get("Differentiation", 3)
+        exec_complexity_tier = by_dim.get("Execution Complexity", 3)
+        mvp_tier = by_dim.get("Launch Readiness", 3)
         risk_tier = by_dim.get("Risk Level", 3)
         high_conflicts = sum(1 for iss in consistency.issues if iss.severity == "High")
 
-        if high_conflicts > 0 or (opp_tier <= 2 and diff_tier <= 2):
+        severe_risk_squeeze = (
+            exec_complexity_tier >= 4 and comp_tier >= 4 and diff_tier <= 3 and mvp_tier <= 3
+        )
+        if high_conflicts > 0 or (opp_tier <= 2 and diff_tier <= 2) or severe_risk_squeeze:
             verdict = "Pivot / Refine Scope"
-        elif opp_tier >= 4 and diff_tier >= 4 and risk_tier <= 3 and evidence_info["confidence_level"] == "High" and consistency.is_consistent:
+            verdict_action_posture = "Modify idea / high execution risk — resolve core conflicts and narrow wedge first."
+        elif (
+            opp_tier >= 4
+            and diff_tier >= 4
+            and mvp_tier >= 4
+            and exec_complexity_tier <= 3
+            and risk_tier <= 3
+            and evidence_info["confidence_level"] == "High"
+            and consistency.is_consistent
+        ):
             verdict = "Proceed"
+            verdict_action_posture = "Proceed with disciplined MVP build and pilot launch."
         else:
             verdict = "Proceed with Caution"
+            verdict_action_posture = "Proceed with validation — test buyer willingness-to-pay and top risk assumptions before scaling."
 
         name = str(idea.get("startup_name") or "This venture")
         top_opps = [
@@ -645,10 +684,11 @@ class StrategicDecisionEngine:
         rationale = (
             f"{verdict}: '{name}' addresses an evident customer problem in {idea.get('industry', 'its target sector')} "
             f"with '{evidence_info['confidence_level']}' external evidence backing. "
+            f"{verdict_action_posture} "
             + (
-                "Market opportunity, differentiation, and execution stages align cleanly for disciplined pilot launch."
+                "Market attractiveness, differentiation, MVP feasibility, and GTM alignment support immediate pilot execution."
                 if verdict == "Proceed"
-                else f"Resolving {consistency.conflicts_detected} strategic alignment/evidence check(s) and validating buyer willingness-to-pay first maximizes ROI."
+                else f"Resolving {consistency.conflicts_detected} strategic alignment/evidence check(s) first prevents premature engineering burn."
             )
         )
 

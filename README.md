@@ -21,7 +21,7 @@
   <strong>An Enterprise-Grade Multi-Agent AI System for Automated Startup Idea Feasibility Scoring, Real-Time Market Intelligence via Tavily Search, Competitor Moat Analysis, and Management Consulting Dossier Synthesis.</strong>
 </p>
 
-[Live Web Application](https://ai-startup-idea-validator-zeta.vercel.app/) • [Interactive API Docs](https://ai-startup-idea-validator-rlfz.onrender.com/docs) • [Architecture PDF](docs/assets/architecture-overview.pdf) • [Security & Load Audit](docs/security-and-observability-audit.md) • [Deployment & Rollback](docs/deployment-and-rollback-guide.md) • [Demo & Mentor Package](docs/demo-and-mentor-package.md) • [Portfolio Showcase](docs/portfolio-showcase.md)
+[Live Web Application](https://ai-startup-idea-validator-zeta.vercel.app/) • [Interactive API Docs](https://ai-startup-idea-validator-rlfz.onrender.com/docs) • [Architecture PDF](docs/assets/architecture-overview.pdf) • [Story & 10-Slide Deck](docs/product-story-and-pitch.md) • [Interview Q&A & Review](docs/interview-prep-and-review.md) • [Security & Load Audit](docs/security-and-observability-audit.md) • [Portfolio Showcase](docs/portfolio-showcase.md)
 
 </div>
 
@@ -62,7 +62,7 @@ Over **90% of early-stage startups fail**, and the leading cause is **lack of ma
 The **AI-Based Startup Idea Validator** automates early-stage venture evaluation. A founder submits a raw, natural language concept (e.g., *"An AI platform that helps students prepare for interviews with real-time vocal feedback"*). The platform:
 1. Deconstructs the concept into structured venture dimensions (target audience, business model, problem-solution fit).
 2. Performs real-time web research using the **Tavily AI Search API** to identify live competitors, growth trends, and industry developments.
-3. Synthesizes a structured, executive-grade validation brief in seconds.
+3. Synthesizes a structured, executive-grade validation brief without weeks of manual desk research.
 
 ---
 
@@ -420,6 +420,10 @@ AI-Startup-Idea-Validator/
 │   ├── deployment-and-rollback-guide.md # Render/Vercel deploy checks & rollback strategy
 │   ├── demo-and-mentor-package.md # 5-min & 10-min demo scripts, scenarios & Q&A
 │   ├── portfolio-showcase.md      # Slides, executive summary, resume bullets & LinkedIn draft
+│   ├── product-story-and-pitch.md # Project story, pitch scripts, 10-slide deck & 5 domain demos
+│   ├── interview-prep-and-review.md # Interview Q&A, mentor defense & final project evaluation
+│   ├── m4-qa-quality-report.md    # M4.3 E2E QA report, failure recovery & 5-domain matrix
+│   ├── m44-ai-optimization-report.md # M4.4 prompt audit, query tuning & verdict logic
 │   ├── final-acceptance-report.md # Final acceptance checklist, branding & readiness score
 │   ├── research-note.md           # Business frameworks & search API analysis
 │   ├── architecture.md            # Clean Architecture specification
@@ -510,7 +514,8 @@ npm --prefix frontend run build
 npm --prefix frontend run test:e2e
 ```
 
-### Test Coverage Highlights (122 Backend Scenarios Passed)
+### Test Coverage Highlights (136 Backend Scenarios Passed)
+- **End-to-End QA & Failure Resilience (`test_qa_end_to_end_and_failures.py`):** Asserts full API journey (`Health -> Validate -> Cached Report -> Advisor -> Feedback`), duplicate & Unicode payloads, symbols-only/empty/2-char HTTP `422` guards (`0` LLM calls), and clean `400`/`502`/`500` error + partial-failure degradation.
 - **Security & Observability (`test_security_and_observability.py`):** Asserts ASCII control/delimiter sanitization, oversized `5000+` char HTTP `422` guards, sliding-window `429` rate limiting + `Retry-After`, security response headers (`nosniff`, `DENY`, `Permissions-Policy`), and `X-Request-ID` tracing.
 - **Feedback & AI Transparency (`test_feedback_and_transparency.py`):** Asserts `POST /api/v1/feedback/` (`201 Created`) & `GET /api/v1/feedback/{report_id}`, HTTP `422` validation guards, `source_urls`/`evidence_note`/`missing_evidence` propagation in `ReportAgent`, and Advisor trade-off/failure-mode directives.
 - **Decision Support & Multi-Domain AI Quality (`test_decision_support_suite.py`, `test_ai_evaluation_suite.py`):** Asserts 11-factor `DecisionEngine` scorecards, cross-agent consistency audits, anti-hallucination verification, 4-query search coverage, and evaluation across 10+ industry domains.

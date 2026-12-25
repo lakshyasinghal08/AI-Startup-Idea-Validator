@@ -99,6 +99,14 @@ class IdeaCreateRequest(BaseModel):
         if not raw_text and not self.title and not self.problem_statement:
             raise ValueError("Startup idea description or title must be provided.")
 
+        combined_signal = "".join(
+            ch for ch in (raw_text or self.title or self.problem_statement or "") if ch.isalnum()
+        )
+        if len(combined_signal) < 5:
+            raise ValueError(
+                "Please provide at least 5 alphanumeric characters describing your startup idea."
+            )
+
         if not self.description:
             if self.idea:
                 self.description = self.idea

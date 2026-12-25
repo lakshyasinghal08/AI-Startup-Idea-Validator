@@ -14,7 +14,7 @@ export const CompetitorComparisonTable = React.memo(({ competitors }) => {
         <span className="text-[11px] text-slate-400">Grounded in live Tavily sources</span>
       </div>
 
-      <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+      <div className="overflow-x-auto print:overflow-visible border border-slate-200 rounded-xl bg-white">
         <table className="min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm">
           <thead className="bg-slate-50 text-slate-600 font-semibold uppercase text-[11px] tracking-wider">
             <tr>

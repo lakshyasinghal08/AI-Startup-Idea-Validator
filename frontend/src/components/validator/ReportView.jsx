@@ -92,6 +92,8 @@ const parseMetricDisplay = (rawText) => {
 
 export const ReportView = ({ report, onReset }) => {
   const [copied, setCopied] = useState(false);
+  const [exportingType, setExportingType] = useState('');
+  const [exportStatus, setExportStatus] = useState(null);
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('overview');
   const [activeNavId, setActiveNavId] = useState('report-exec-summary');
   const [showCompMatrix, setShowCompMatrix] = useState(false);
@@ -134,22 +136,80 @@ export const ReportView = ({ report, onReset }) => {
     }, 40);
   };
 
+  const showTimedStatus = (statusObj) => {
+    setExportStatus(statusObj);
+    if (statusObj?.type === 'success') {
+      setTimeout(() => {
+        setExportStatus((curr) => (curr === statusObj ? null : curr));
+      }, 3500);
+    }
+  };
+
   const handleCopy = async () => {
+    if (exportingType) return;
+    setExportingType('copy');
     try {
       await copyReportToClipboard(report);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Copy failed:', err);
+      showTimedStatus({ type: 'success', text: 'Report copied to clipboard in Markdown format.' });
+    } catch {
+      showTimedStatus({
+        type: 'error',
+        text: 'Unable to copy report to clipboard. Retry.',
+        action: 'copy',
+      });
+    } finally {
+      setExportingType('');
     }
   };
 
   const handleDownloadMarkdown = () => {
-    downloadMarkdownFile(report);
+    if (exportingType) return;
+    setExportingType('markdown');
+    try {
+      const { filename } = downloadMarkdownFile(report);
+      showTimedStatus({
+        type: 'success',
+        text: `Markdown export completed (${filename}).`,
+      });
+    } catch {
+      showTimedStatus({
+        type: 'error',
+        text: 'Unable to export Markdown file. Retry.',
+        action: 'markdown',
+      });
+    } finally {
+      setExportingType('');
+    }
   };
 
   const handlePrintOrPdf = () => {
-    printOrSaveAsPdf(report);
+    if (exportingType) return;
+    setExportingType('pdf');
+    try {
+      printOrSaveAsPdf(report);
+      showTimedStatus({
+        type: 'success',
+        text: 'Print / Save as PDF view opened. Choose "Save as PDF" to download.',
+      });
+    } catch {
+      showTimedStatus({
+        type: 'error',
+        text: 'Unable to open PDF / Print dialog. Retry.',
+        action: 'pdf',
+      });
+    } finally {
+      setExportingType('');
+    }
+  };
+
+  const handleRetryExport = () => {
+    const failedAction = exportStatus?.action;
+    setExportStatus(null);
+    if (failedAction === 'copy') handleCopy();
+    else if (failedAction === 'markdown') handleDownloadMarkdown();
+    else if (failedAction === 'pdf') handlePrintOrPdf();
   };
 
   const handleJumpToAdvisor = () => {
@@ -165,6 +225,13 @@ export const ReportView = ({ report, onReset }) => {
 
   const overallScore = report.overall_validation_score || report.scores?.overall || 82.0;
   const demandScore = Number(report.scores?.market_demand ?? 82);
+  const verdictLabel =
+    report.strategic_decision?.executive_decision?.verdict ||
+    (overallScore >= 80 ? 'Proceed' : 'Proceed with Caution');
+  const confidenceLabel =
+    report.strategic_decision?.executive_decision?.verdict_confidence ||
+    report.market_analysis?.evidence_confidence ||
+    'Moderate';
 
   const directCompetitors = useMemo(() => {
     if (report.competitor_analysis?.direct_competitors?.length > 0) {
@@ -220,17 +287,19 @@ export const ReportView = ({ report, onReset }) => {
   return (
     <div className="space-y-6">
       {/* Consulting Cover Header (Visible in Print / Save as PDF) */}
-      <div className="hidden print:block border-b-2 border-slate-900 pb-6 mb-6 space-y-3" aria-hidden="true">
-        <p className="text-xs font-bold uppercase tracking-widest text-blue-700">
-          AI Startup Idea Validator &bull; Strategic Consulting Dossier (v1.1)
+      <div className="hidden print:block border-b-2 border-slate-900 pb-5 mb-6 space-y-2.5" aria-hidden="true">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-blue-700">
+          AI Startup Idea Validator &bull; Strategic Consulting Dossier (v1.2)
         </p>
         <p className="text-3xl font-bold text-slate-900">{report.title || 'Startup Validation Report'}</p>
-        <div className="flex flex-wrap gap-6 text-xs text-slate-600 pt-1">
+        <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-slate-700 pt-1">
           <span><strong>Date:</strong> {printDate}</span>
           <span><strong>Sector:</strong> {report.industry || 'Technology & Services'}</span>
           <span><strong>Business Model:</strong> {report.business_model || 'SaaS'}</span>
-          <span><strong>Report ID:</strong> #{report.id}</span>
+          <span><strong>Verdict:</strong> {verdictLabel}</span>
+          <span><strong>Confidence:</strong> {confidenceLabel}</span>
           <span><strong>Viability Score:</strong> {overallScore}/100</span>
+          <span><strong>Report ID:</strong> #{report.id}</span>
         </div>
       </div>
 
@@ -256,6 +325,7 @@ export const ReportView = ({ report, onReset }) => {
             <Button
               variant="secondary"
               size="sm"
+              disabled={Boolean(exportingType)}
               onClick={handleCopy}
               aria-label="Copy report as Markdown"
             >
@@ -275,24 +345,32 @@ export const ReportView = ({ report, onReset }) => {
             <Button
               variant="secondary"
               size="sm"
+              disabled={Boolean(exportingType)}
               onClick={handleDownloadMarkdown}
               aria-label="Download report as Markdown file"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Markdown</span>
+              <span>{exportingType === 'markdown' ? 'Exporting...' : 'Markdown'}</span>
             </Button>
 
             <Button
               variant="secondary"
               size="sm"
+              disabled={Boolean(exportingType)}
               onClick={handlePrintOrPdf}
               aria-label="Download report as PDF"
             >
               <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>PDF</span>
+              <span>{exportingType === 'pdf' ? 'Preparing...' : 'PDF'}</span>
             </Button>
 
-            <Button variant="secondary" size="sm" onClick={handlePrintOrPdf} aria-label="Print report">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={Boolean(exportingType)}
+              onClick={handlePrintOrPdf}
+              aria-label="Print report"
+            >
               <Printer className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Print</span>
             </Button>
@@ -313,6 +391,36 @@ export const ReportView = ({ report, onReset }) => {
             </Button>
           </div>
         </div>
+
+        {exportStatus && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium ${
+              exportStatus.type === 'error'
+                ? 'bg-rose-50 border-rose-200 text-rose-800'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {exportStatus.type === 'error' ? (
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" aria-hidden="true" />
+              ) : (
+                <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" aria-hidden="true" />
+              )}
+              <span>{exportStatus.text}</span>
+            </div>
+            {exportStatus.type === 'error' && (
+              <button
+                type="button"
+                onClick={handleRetryExport}
+                className="font-semibold underline hover:no-underline"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Balanced 4-Metric Key Snapshot Strip */}

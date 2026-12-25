@@ -55,10 +55,10 @@ class SearchAgent:
         industry_clean = " ".join(industry.replace("&", " ").split())
 
         candidate_queries = [
-            f"top {industry_clean} {core_phrase} software competitors alternatives".strip(),
-            f"{industry_clean} {core_phrase} pricing plans subscription cost comparison".strip(),
-            f"{industry_clean} {core_phrase} market size CAGR growth forecast trends".strip(),
-            f"{industry_clean} {customer_phrase} {core_phrase} adoption challenges entry barriers".strip(),
+            f"top {industry_clean} {core_phrase} software competitors alternatives comparison".strip(),
+            f"{industry_clean} {core_phrase} pricing tiers plans business model cost".strip(),
+            f"{industry_clean} {core_phrase} market size CAGR industry report growth trends".strip(),
+            f"{industry_clean} {customer_phrase} {core_phrase} adoption challenges barriers".strip(),
         ]
 
         # Deduplicate while preserving query diversity order
@@ -174,6 +174,8 @@ class SearchAgent:
                         all_results.append(result)
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("[SearchAgent] Error collecting query results: %s", exc)
+
+        all_results.sort(key=lambda item: float(item.get("score") or 0.0), reverse=True)
 
         logger.info(
             f"[SearchAgent] Research completed. "

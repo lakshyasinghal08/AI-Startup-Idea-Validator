@@ -40,6 +40,9 @@ _LOW_VALUE_DOMAINS = frozenset({
     "instagram.com",
     "tiktok.com",
     "youtube.com",
+    "indeed.com",
+    "glassdoor.com",
+    "ziprecruiter.com",
 })
 
 

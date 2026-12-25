@@ -168,21 +168,22 @@ export const ExecutiveSummaryBrief = ({ report }) => {
               {sourceUrls.length > 0 ? ` (${sourceUrls.length})` : ''}
             </span>
             {showTransparency ? (
-              <ChevronUp className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+              <ChevronUp className="w-3.5 h-3.5 text-slate-500 no-print" aria-hidden="true" />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500 no-print" aria-hidden="true" />
             )}
           </button>
 
-          {showTransparency && (
-            <div
-              id="ai-transparency-panel"
-              className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 text-xs text-slate-700"
-            >
-              <div className="space-y-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Why This Confidence ({confidence})
-                </p>
+          <div
+            id="ai-transparency-panel"
+            className={`${
+              showTransparency ? 'block' : 'hidden print:block'
+            } mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 text-xs text-slate-700`}
+          >
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                Why This Confidence ({confidence})
+              </p>
                 <p className="leading-relaxed text-slate-700">{evidenceNote}</p>
               </div>
 
@@ -246,8 +247,7 @@ export const ExecutiveSummaryBrief = ({ report }) => {
                   )}
                 </div>
               )}
-            </div>
-          )}
+          </div>
         </div>
       </div>
     </Card>
