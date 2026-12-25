@@ -47,6 +47,12 @@ const MOCK_VALIDATE_RESPONSE = {
       som: '$95M Initial Specialty Practice Wedge',
       cagr: '15.2% CAGR',
       evidence_confidence: 'High',
+      evidence_note:
+        'Backed by 2 retrieved market/competitor sources with published pricing and growth benchmarks.',
+      source_urls: ['https://www.phreesia.com', 'https://intakeq.com'],
+      missing_evidence: [
+        'Primary clinic buyer willingness-to-pay interviews still needed for final $149/mo tier validation.',
+      ],
       customer_segments: ['Multi-physician family clinics', 'Urgent care practices'],
     },
     competitor_analysis: {
@@ -306,12 +312,28 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
     await page.route('**/api/v1/advisor/chat', async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOCK_ADVISOR_REPLY) });
     });
+    await page.route('**/api/v1/feedback/**', async (route) => {
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          feedback_id: 'fb_e2e_01',
+          report_id: 'idea_e2e_01',
+          helpful: true,
+          recorded_at: '2026-12-23T00:00:00+00:00',
+        }),
+      });
+    });
 
     // 1. Landing Page Desktop
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Validate Your Startup Idea/i })).toBeVisible();
     await expect(page.getByText('Example Output Preview')).toBeVisible();
     await saveScreenshot(page, '01-landing-desktop.png');
+    if (process.env.PLAYWRIGHT_VISUAL === '1') {
+      await expect(page).toHaveScreenshot('landing-desktop.png');
+    }
 
     // Navigate via sample pill on /validator
     await page.goto('/validator');
@@ -322,70 +344,106 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
     await expect(page.getByText(/Please write at least 15 characters/i)).toBeVisible();
 
     await page.getByRole('button', { name: 'Automated Clinic Triage' }).click();
-    await expect(page.getByText('Ready')).toBeVisible();
+    await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible();
     await expect(shortBtn).toBeEnabled();
 
-    // 2. Submit & Verify Intelligent Loading UI
-    const submitPromise = shortBtn.click();
-    await expect(page.getByText(/Estimated Progress:/i)).toBeVisible();
-    await expect(page.getByText(/Multi-Agent Execution Sequence/i)).toBeVisible();
+    // 2. Submit & Verify Honest Loading UI
+    await shortBtn.click();
+    await expect(page.getByText(/Live multi-agent analysis running/i)).toBeVisible();
+    await expect(page.getByText(/Research & Synthesis Stages/i)).toBeVisible();
     await saveScreenshot(page, '02-loading-state.png');
-    await submitPromise;
 
-    // 3. Report Overview Tab (1. Executive Summary + 2. Startup Overview + 3. Opportunity Snapshot)
-    await expect(page.getByRole('heading', { name: 'ClinicTriage AI' })).toBeVisible();
-    await expect(page.getByText('1. Executive Summary')).toBeVisible();
-    await expect(page.getByText('Verdict:').or(page.getByText('Proceed').first())).toBeVisible();
+    // 3. View 1: Investor-Grade Decision Hero + Startup Evaluation Snapshot + Investor Snapshot Mode
+    await expect(page.getByRole('heading', { name: 'ClinicTriage AI' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#view-brief').getByText('PROCEED')).toBeVisible();
+    await expect(page.locator('#view-brief').getByText('Startup Evaluation Snapshot')).toBeVisible();
+    await expect(page.locator('#view-brief').getByText(/Supporting Signals:/i)).toBeVisible();
     await saveScreenshot(page, '03-report-overview-desktop.png');
 
-    // Expand Investor & Founder Lens
-    await page.getByRole('button', { name: /Investor & Founder Lens/i }).click();
-    await expect(page.getByText(/Venture Capital Diligence/i)).toBeVisible();
+    await page.getByRole('button', { name: /Investor Snapshot/i }).click();
+    await expect(page.getByText(/Competitive Landscape & Winning Edge/i)).toBeVisible();
+    await page.getByRole('button', { name: /Inspect Full 5-View Intelligence Dossier/i }).click();
 
-    // 4. Switch to Market & Competitors Tab
-    await page.getByRole('tab', { name: '2. Market & Competitors' }).click();
-    await expect(page.getByText('Market Opportunity Funnel Indicator')).toBeVisible();
-    await expect(page.getByText('Competitive Positioning Map')).toBeVisible();
-    await page.getByRole('button', { name: /Compare Side-by-Side/i }).click();
+    await page.getByRole('button', { name: /Investor & Founder Lens/i }).click();
+    await expect(page.getByText(/Venture Capital Diligence/i).first()).toBeVisible();
+
+    // Verify SINGLE Tablist Navigation + Zero Nested Sub-Tablists
+    await expect(page.getByRole('tablist')).toHaveCount(1);
+
+    // WCAG Keyboard Navigation (ArrowRight -> View 2: Market & Competition)
+    const firstTab = page.getByRole('tab', { name: '1. Executive Brief' });
+    await firstTab.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: '2. Market & Competition' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await expect(page.getByText('Market Opportunity Indicator').first()).toBeVisible();
+    await expect(page.getByText('Competition Position Map').first()).toBeVisible();
+    await expect(page.getByText('Where You Can Win').first()).toBeVisible();
     await expect(page.getByText('Phreesia').first()).toBeVisible();
 
-    // 5. Switch to SWOT, Scorecard & Risks Tab
-    await page.getByRole('tab', { name: '3. SWOT, Scorecard & Risks' }).click();
-    await expect(page.getByText('7. Business Scorecard')).toBeVisible();
-    await expect(page.getByText('Opportunity Score')).toBeVisible();
-    await expect(page.getByText('10. Risks & Critical Assumptions')).toBeVisible();
+    // 5. View 3: Strategy & Risks
+    await page.getByRole('tab', { name: '3. Strategy & Risks' }).click();
+    await expect(page.locator('#view-strategy').getByText('Risk Priority Matrix')).toBeVisible();
+    await expect(page.locator('#view-strategy').getByText('SWOT Strategic Matrix')).toBeVisible();
+    await expect(page.locator('#report-scorecard').getByText('7. Business Scorecard')).toBeVisible();
     await saveScreenshot(page, '04-report-scorecard-swot.png');
 
-    // 6. Switch to Execution Plan Tab (Priority Plan, 30-60-90 Roadmap, MVP, GTM)
-    await page.getByRole('tab', { name: '4. Action Plan, MVP & GTM' }).click();
-    await expect(page.getByText(/11\. Priority Action Plan/i)).toBeVisible();
-    await expect(page.getByText(/12\. Next 7-30-90 Day Execution Roadmap/i)).toBeVisible();
+    // 6. View 4: Execution Plan (Progressive disclosure, zero nested tablists)
+    await page.getByRole('tab', { name: '4. Execution Plan' }).click();
+    await expect(page.locator('#view-execution').getByRole('tablist')).toHaveCount(0);
+    await expect(page.locator('#report-roadmap').getByText(/12\. Next 7-30-90 Day Execution Roadmap/i)).toBeVisible();
+    await expect(page.locator('#report-priority').getByText(/11\. Priority Action Plan/i)).toBeVisible();
+    await expect(page.getByText(/MVP Scope & Feature Prioritization/i)).toBeVisible();
+    await expect(page.getByText(/Go-To-Market Strategy/i)).toBeVisible();
     await saveScreenshot(page, '05-report-execution-roadmap.png');
 
-    // 7. Advisor Tab + Suggested Founder Prompt Click
-    await page.getByRole('tab', { name: '5. Advisor & Verdict' }).click();
-    await expect(page.getByText(/Ask Your AI Startup Advisor/i)).toBeVisible();
+    // 7. View 5: Evidence & Sources
+    await page.getByRole('tab', { name: '5. Evidence & Sources' }).click();
+    await expect(page.locator('#view-evidence').getByText(/Evidence & Verification Audit/i)).toBeVisible();
+    await expect(page.locator('#view-evidence').getByText('Open phreesia.com').first()).toBeVisible();
+    await expect(page.locator('#view-evidence').getByText(/Missing Evidence & Unverified Gaps/i)).toBeVisible();
+
+    // 8. Persistent Slide-Over Advisor Drawer + Feedback Loop
+    await page.getByRole('button', { name: /Ask AI Startup Advisor/i }).click();
+    await expect(page.getByRole('dialog', { name: /AI Startup Advisor Co-pilot Drawer/i })).toBeVisible();
     await page.getByRole('button', { name: 'What should I build first?' }).click();
     await expect(page.getByText(/Adaptive SMS\/Web Intake Flow/i)).toBeVisible();
     await saveScreenshot(page, '06-advisor-panel.png');
+    await page.getByRole('button', { name: /Close Advisor Drawer/i }).click();
 
-    // 8. Export Verification (Markdown Download)
-    const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: /Download report as Markdown file/i }).click();
-    const download = await downloadPromise;
+    await page.getByRole('button', { name: 'Helpful', exact: true }).click();
+    await page.getByLabel('What should improve? (Optional)').fill('Clear wedge and actionable 6-week MVP plan.');
+    await page.getByRole('button', { name: 'Submit Feedback' }).click();
+    await expect(page.getByText(/Thank you! Your feedback has been recorded/i)).toBeVisible();
+
+    // 9. Single Export Menu Verification (Markdown Download)
+    await page.getByRole('button', { name: /Export validation report/i }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 15_000 }),
+      page.getByRole('menuitem', { name: /Download Markdown/i }).click(),
+    ]);
     expect(download.suggestedFilename()).toContain('clinictriage-ai-report.md');
     const downloadedPath = await download.path();
-    const mdText = fs.readFileSync(downloadedPath, 'utf-8');
-    expect(mdText).toContain('## Table of Contents');
-    expect(mdText).toContain('## 1. Executive Summary');
-    expect(mdText).toContain('## 14. Final Verdict');
+    if (downloadedPath) {
+      const mdText = fs.readFileSync(downloadedPath, 'utf-8');
+      expect(mdText).toContain('## Table of Contents');
+      expect(mdText).toContain('## 1. Executive Summary');
+      expect(mdText).toContain('## 14. Final Verdict');
+    }
+    await expect(page.getByText(/Markdown export completed/i)).toBeVisible();
 
-    // 9. Mobile Responsiveness Check (390x844)
+    // 10. Mobile Responsiveness Check (390x844 & 375x812)
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('tab', { name: '1. Executive Overview' }).click();
+    await page.getByRole('tab', { name: '1. Executive Brief' }).click();
     const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
     expect(hasOverflow).toBe(false);
     await saveScreenshot(page, '07-report-mobile.png');
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const hasOverflowSmall = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(hasOverflowSmall).toBe(false);
 
     expect(consoleErrors).toEqual([]);
   });

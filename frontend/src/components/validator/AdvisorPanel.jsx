@@ -155,10 +155,10 @@ export const AdvisorPanel = ({ report }) => {
     const ventureName = report?.title || 'this startup';
     return [
       'What should I build first?',
-      'Who is my first customer?',
-      'What risks should I validate?',
+      'What are the risks & when might this fail?',
+      'Compare alternatives and key trade-offs',
+      'What validation questions prove buyer demand?',
       'What pricing strategy fits best?',
-      'What should I avoid?',
       topCompetitorName
         ? `How can ${ventureName} beat ${topCompetitorName}?`
         : 'What is our strongest market moat?',

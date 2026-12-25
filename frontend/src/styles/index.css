@@ -36,6 +36,11 @@ body {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
   header,
   footer,
   .no-print {
@@ -52,8 +57,42 @@ body {
     page-break-inside: avoid;
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  table {
+    width: 100% !important;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  th,
+  td {
+    white-space: normal !important;
+    word-break: break-word;
+    font-size: 8.5pt !important;
+    padding: 5px 6px !important;
+  }
+
   body {
     background-color: #ffffff !important;
-    font-size: 11pt;
+    color: #0f172a !important;
+    font-size: 10.5pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

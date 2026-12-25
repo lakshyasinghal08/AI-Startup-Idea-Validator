@@ -28,9 +28,11 @@ class ReportAgent:
         swot_data: dict[str, Any] | None = None,
         mvp_data: Any = None,
         gtm_data: Any = None,
+        strategic_decision: Any = None,
     ) -> dict[str, Any]:
         """
-        Compiles the 16-section consulting report from all agent findings.
+        Compiles the Milestone 4 consulting dossier from all upstream agents and
+        StrategicDecisionEngine outputs without fabrication or contradictions.
         """
         name = extracted_idea.get("startup_name") or "Startup Venture"
         problem = extracted_idea.get("problem_statement") or "Inefficient workflows and fragmented legacy tooling."
@@ -53,6 +55,7 @@ class ReportAgent:
                 elif isinstance(comp, str) and comp.strip():
                     raw_competitors.append({"name": comp.strip()})
 
+        used_fallback_competitors = False
         if not raw_competitors and search_snippets:
             for snippet in search_snippets[:3]:
                 stitle = snippet.get("title", "")
@@ -62,6 +65,7 @@ class ReportAgent:
                         raw_competitors.append({"name": candidate})
 
         if not raw_competitors:
+            used_fallback_competitors = True
             raw_competitors = [
                 {
                     "name": f"Manual & Legacy {industry} Workflows",
@@ -150,27 +154,29 @@ class ReportAgent:
                 f"for {customers}, favoring specialized, outcome-oriented solutions over manual workflows."
             )
 
-        # Opportunities & Risks (sourced from SWOTAgent & MarketAgent when available)
-        raw_opportunities = (
-            (swot_data.get("opportunities") if isinstance(swot_data, dict) else None)
-            or (market_data.get("opportunities") if isinstance(market_data, dict) else None)
-            or [
-                f"Beachhead expansion: Capitalize on initial {industry} beachhead via viral referral loops.",
-                "Enterprise cohort licensing: Expand into institutional accounts with multi-seat subscriptions.",
-                "Data network effects: Aggregate proprietary workflow telemetry to unlock predictive insights.",
-                "Ecosystem integrations: Partner with complementary software suites to accelerate distribution.",
-            ]
+        # Opportunities & Risks deduplicated across SWOTAgent & MarketAgent without repetition
+        swot_opps = swot_data.get("opportunities") if isinstance(swot_data, dict) else []
+        market_opps = market_data.get("opportunities") if isinstance(market_data, dict) else []
+        merged_opps = clean_unique_strings(
+            list(swot_opps or []) + list(market_opps or []),
+            max_items=6,
         )
-        opportunities = list(raw_opportunities)
+        opportunities = merged_opps or [
+            f"Beachhead expansion: Capitalize on initial {industry} beachhead via referral loops.",
+            "Cohort expansion: Expand into multi-seat accounts once core workflow retention stabilizes.",
+            "Data compounding: Leverage anonymized workflow telemetry to sharpen domain benchmarks.",
+            "Ecosystem integrations: Connect into complementary workflows to cut switching friction.",
+        ]
 
         combined_swot_risks: list[str] = []
         if isinstance(swot_data, dict):
             for risk_key in ("business_risks", "technical_risks", "market_risks", "regulatory_risks"):
                 for item in swot_data.get(risk_key) or []:
-                    if isinstance(item, str) and item.strip() and item not in combined_swot_risks:
+                    if isinstance(item, str) and item.strip():
                         combined_swot_risks.append(item.strip())
+        dedup_risks = clean_unique_strings(combined_swot_risks, max_items=6)
 
-        risks = combined_swot_risks[:6] if combined_swot_risks else [
+        risks = dedup_risks or [
             "Customer Acquisition Friction: Escalating digital CAC without organic viral or content loops.",
             "Incumbent Bundling: Legacy platforms releasing baseline automated features as free additions.",
             "User Retention / Churn: Risk of drop-off once initial user milestones are achieved.",
@@ -180,6 +186,11 @@ class ReportAgent:
         # Recommendations tailored to competitor positioning, SWOT mitigations, MVP scope & GTM wedge
         mvp_dict = serialize_model(mvp_data)
         gtm_dict = serialize_model(gtm_data)
+        decision_dict = serialize_model(strategic_decision) or {}
+        if not isinstance(decision_dict, dict):
+            decision_dict = {}
+        exec_decision = decision_dict.get("executive_decision") or {}
+        consistency_report = decision_dict.get("consistency_report") or {}
         evidence_assessment = assess_evidence_quality(search_snippets, market_data, competitor_data)
 
         rec_list = []
@@ -275,6 +286,43 @@ class ReportAgent:
             or (market_data or {}).get("growth_rate")
             or "Growth rate unavailable in current search sources"
         )
+        collected_urls: list[str] = []
+        for raw_u in (market_data or {}).get("source_urls") or []:
+            if isinstance(raw_u, str) and raw_u.strip() and raw_u not in collected_urls:
+                collected_urls.append(raw_u.strip())
+        for s in search_snippets or []:
+            if isinstance(s, dict):
+                su = str(s.get("url") or "").strip()
+                if su and su not in collected_urls:
+                    collected_urls.append(su)
+
+        missing_evidence_items: list[str] = []
+        if "unavailable" in tam.lower():
+            missing_evidence_items.append("Quantitative TAM unavailable in retrieved search sources")
+        if "unavailable" in sam.lower():
+            missing_evidence_items.append("Quantitative SAM unavailable in retrieved search sources")
+        if "unavailable" in cagr.lower():
+            missing_evidence_items.append("Verified market CAGR unavailable in retrieved search sources")
+        if evidence_assessment.get("unique_domain_count", 0) < 2:
+            missing_evidence_items.append(
+                "Limited independent web sources retrieved (< 2 domains); verify sizing and buyer pain via primary interviews."
+            )
+        if used_fallback_competitors:
+            missing_evidence_items.append(
+                "No named commercial software competitors verified in search snippets; competitive baseline inferred from manual workflows."
+            )
+        if not raw_competitors or all(
+            str(c.get("pricing", "")).startswith("Not available")
+            for c in raw_competitors
+            if isinstance(c, dict)
+        ):
+            missing_evidence_items.append("Exact competitor pricing tiers unverified in public search snippets")
+
+        uncertainty_note = (
+            f"Evidence Confidence is {evidence_assessment['confidence_level']}. "
+            + ("Key unverified gaps: " + "; ".join(missing_evidence_items[:3]) + "." if missing_evidence_items else "Retrieved web sources cover sizing and competitor attributes.")
+        )
+
         market_analysis_dict = {
             "tam": tam,
             "sam": sam,
@@ -283,6 +331,10 @@ class ReportAgent:
             "competition_level": (market_data or {}).get("competition_level", "Moderate"),
             "market_maturity": (market_data or {}).get("market_maturity", "Growing"),
             "evidence_confidence": evidence_assessment["confidence_level"],
+            "evidence_note": evidence_assessment["note"],
+            "uncertainty_note": uncertainty_note,
+            "source_urls": collected_urls[:8],
+            "missing_evidence": missing_evidence_items,
             "research_summary": market_research,
             "trends": market_trends,
             "demand_drivers": (market_data or {}).get(
@@ -368,13 +420,26 @@ class ReportAgent:
             "recommendation": (competitor_data or {}).get("recommendation", ""),
         }
 
-        # 16 Required Sections:
+        # 16 Required Sections aligned deterministically with StrategicDecisionEngine & uncertainty
+        decision_verdict = str(exec_decision.get("verdict") or "").strip()
+        conflict_count = int(consistency_report.get("conflicts_detected") or 0) if isinstance(consistency_report, dict) else 0
+        verdict_clause = f" Strategic verdict: {decision_verdict}." if decision_verdict else ""
+        conflict_clause = (
+            f" Cross-agent audit flagged {conflict_count} consistency tension(s) to resolve before scaling."
+            if conflict_count > 0
+            else ""
+        )
+        low_evidence_clause = (
+            " Live web evidence is limited; treat market projections as directional hypotheses requiring buyer discovery."
+            if evidence_assessment["confidence_level"] in ("Low", "Limited")
+            else ""
+        )
+
         # 1. Executive Summary
         executive_summary = (
             f"'{name}' scores {overall_score}/100 in overall startup viability within the {industry} sector "
-            f"(evidence confidence: {evidence_assessment['confidence_level']} across {evidence_assessment['unique_domain_count']} domain(s)). "
-            f"The business targets {customers} by solving a clear customer need ({problem}) through a {business_model} approach. "
-            f"Commercial readiness hinges on executing the initial MVP loop quickly and capturing a differentiated wedge against existing alternatives."
+            f"(evidence confidence: {evidence_assessment['confidence_level']} across {evidence_assessment['unique_domain_count']} domain(s)).{verdict_clause} "
+            f"The business targets {customers} by solving a clear customer need ({problem}) through a {business_model} approach.{low_evidence_clause}{conflict_clause}"
         )
 
         # 2. Startup Overview
@@ -398,23 +463,62 @@ class ReportAgent:
             f"The core audience is {customers}. Early adoption is most likely among users experiencing this problem weekly who are ready to test a simpler, purpose-built alternative before expanding to broader institutional buyers."
         )
 
-        # 16. Final Conclusion
+        # 11 / 16. Final Conclusion / Verdict (honest when verdict is Caution/Pivot or evidence is weak)
         swot_summary = (
             swot_data.get("overall_strategic_summary", "").strip()
             if isinstance(swot_data, dict)
             else ""
         )
-        final_conclusion = (
-            swot_summary
-            if swot_summary
-            else (
-                f"'{name}' presents a viable opportunity in {industry} with clear alignment between the customer problem and proposed solution. "
-                f"Focus first on validating willingness to pay with a narrow group of early users, keeping scope lean, and refining the {business_model} pricing model based on pilot feedback."
+        if decision_verdict == "Pivot / Refine Scope":
+            base_verdict = (
+                f"'{name}' verdict: {decision_verdict}. Resolved critical scope, positioning, or evidence gaps identified across the pipeline "
+                f"must be addressed via narrow discovery experiments before committing full build budget."
             )
-        )
+        elif evidence_assessment["confidence_level"] in ("Low", "Limited"):
+            base_verdict = (
+                swot_summary
+                or f"'{name}' shows conceptual alignment in {industry}, but retrieved public evidence is sparse ({evidence_assessment['unique_domain_count']} source domain(s))."
+            )
+            if "sparse" not in base_verdict.lower() and "evidence" not in base_verdict.lower():
+                base_verdict = f"{base_verdict} Because retrieved live web evidence is limited, validate pricing and buyer urgency through 10–15 customer interviews first."
+        else:
+            base_verdict = (
+                swot_summary
+                or (
+                    f"'{name}' presents a viable opportunity in {industry} with clear alignment between the customer problem and proposed solution. "
+                    f"Focus first on validating willingness to pay with a narrow group of early users, keeping scope lean, and refining the {business_model} pricing model based on pilot feedback."
+                )
+            )
+        final_conclusion = f"{base_verdict}{conflict_clause}".strip()
+
+        founder_intel = decision_dict.get("founder_intelligence") or {}
+        action_roadmap = {
+            "next_7_days": (
+                (founder_intel.get("highest_leverage_actions") or [None])[0]
+                or (exec_decision.get("immediate_next_actions") or [None])[0]
+                or recommendations[0]
+            ),
+            "next_30_days": (
+                founder_intel.get("fastest_validation")
+                or exec_decision.get("recommended_first_milestone")
+                or "Build focused v1 core loop and test with 5 early design partners."
+            ),
+            "next_90_days": (
+                founder_intel.get("early_traction")
+                or "Convert initial pilot accounts into paid recurring users and track retention."
+            ),
+        }
+        risk_breakdown = {
+            "business_risks": clean_unique_strings((swot_data or {}).get("business_risks"), max_items=4) if isinstance(swot_data, dict) else [],
+            "technical_risks": clean_unique_strings((swot_data or {}).get("technical_risks"), max_items=4) if isinstance(swot_data, dict) else [],
+            "market_risks": clean_unique_strings((swot_data or {}).get("market_risks"), max_items=4) if isinstance(swot_data, dict) else [],
+            "regulatory_risks": clean_unique_strings((swot_data or {}).get("regulatory_risks"), max_items=4) if isinstance(swot_data, dict) else [],
+            "risk_severity": (swot_data or {}).get("risk_severity", "Moderate") if isinstance(swot_data, dict) else "Moderate",
+            "mitigations": clean_unique_strings((swot_data or {}).get("risk_mitigation_recommendations"), max_items=4) if isinstance(swot_data, dict) else [],
+        }
 
         return {
-            # 16 Primary Sections
+            # Canonical Milestone 4 + Backward-Compatible 16 Sections
             "executive_summary": executive_summary,
             "startup_overview": startup_overview,
             "problem_statement": problem_statement,
@@ -428,9 +532,25 @@ class ReportAgent:
             "swot_analysis": s_data,
             "opportunities": opportunities,
             "risks": risks,
+            "risk_analysis": risk_breakdown,
+            "action_roadmap": action_roadmap,
+            "business_scorecard": decision_dict.get("business_scorecard") or [],
             "recommendations": recommendations,
             "overall_validation_score": overall_score,
             "final_conclusion": final_conclusion,
+            "report_outline": [
+                "1. Executive Summary",
+                "2. Startup Overview",
+                "3. Market Analysis",
+                "4. Competitor Intelligence",
+                "5. SWOT Analysis",
+                "6. Business Scorecard",
+                "7. MVP Recommendation",
+                "8. Go-To-Market Strategy",
+                "9. Risk Analysis",
+                "10. Action Roadmap",
+                "11. Final Verdict",
+            ],
             # Supporting and Backward Compatibility
             "idea_overview": startup_overview,
             "market_analysis": market_analysis_dict,

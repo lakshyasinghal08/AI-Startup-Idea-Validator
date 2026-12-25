@@ -1,26 +1,34 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import MainLayout from '@/layouts/MainLayout';
-import HomePage from '@/pages/HomePage';
-import ValidatorPage from '@/pages/ValidatorPage';
-import AboutPage from '@/pages/AboutPage';
-import NotFoundPage from '@/pages/NotFoundPage';
+
+const HomePage = lazy(() => import('@/pages/HomePage'));
+const ValidatorPage = lazy(() => import('@/pages/ValidatorPage'));
+const AboutPage = lazy(() => import('@/pages/AboutPage'));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
+
+const PageLoader = () => (
+  <div className="py-20 text-center text-sm text-slate-500" role="status" aria-live="polite">
+    Loading workspace...
+  </div>
+);
 
 /**
  * Root Application Component
- * Defines declarative route tree using React Router DOM.
- * Only includes Home, Validator, About, and 404 pages for Milestone 1.
+ * Defines route-split declarative routes using React Router DOM.
  */
 export const App = () => {
   return (
-    <Routes>
-      <Route path="/" element={<MainLayout />}>
-        <Route index element={<HomePage />} />
-        <Route path="validator" element={<ValidatorPage />} />
-        <Route path="about" element={<AboutPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/" element={<MainLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="validator" element={<ValidatorPage />} />
+          <Route path="about" element={<AboutPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 };
 

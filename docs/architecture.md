@@ -1,74 +1,88 @@
-# Architecture Design Specification
+# System Architecture Specification (Release v1.2.0 / Milestone 4)
 
 **Project:** AI-Based Startup Idea Validator with Market Analysis Assistance  
-**Program:** Infosys Springboard Virtual Internship 7.0 — Milestones 1–3  
-**Status:** Milestone 3 Complete (8-Stage Multi-Agent Pipeline & Conversational Advisor)  
+**Status:** Milestone 4 Complete (Multi-Agent Pipeline, Decision Engine, Report Delivery, QA & Documentation)  
 
 ---
 
 ## 1. System Overview
 
-The **AI-Based Startup Idea Validator with Market Analysis Assistance** is a decoupled client-server platform built on Clean Architecture principles. Founders submit a startup concept in plain language; `ValidationOrchestrator` executes a sequential 7-stage analysis pipeline (`Idea` → `Search` → `Market` → `Competitor` → `SWOT` → `MVP` → `Go-To-Market`) through shared `PipelineContext`, compiles a structured dashboard dossier, and caches session state in `AdvisorService` for interactive Stage 8 **Conversational Advisor** follow-up Q&A.
+The **AI-Based Startup Idea Validator** is a decoupled client-server platform engineered for evidence-grounded startup diligence. A founder submits a startup concept in plain English; the React 19 SPA dispatches it to the FastAPI ASGI gateway, which enforces security headers, input sanitization, request correlation IDs, and per-IP sliding-window rate limits before invoking `ValidationOrchestrator`. Seven sequential stages pass shared structured state through `PipelineContext`, after which `StrategicDecisionEngine` audits cross-stage consistency, `ReportAgent` synthesizes an executive dossier with explicit uncertainty and source citations, `AdvisorService` caches session context for follow-up Q&A without re-running web searches, and `FeedbackService` records optional quality feedback.
 
 ---
 
-## 2. System Architecture Diagram
+## 2. High-Level System Architecture Diagram
 
 ```mermaid
-graph TB
-    subgraph ClientTier ["Presentation Layer (React 19 + Vite + Tailwind)"]
-        User["Founder / User"] --> SPA["React 19 Single Page App"]
-        SPA --> ValidatorView["Validator & Dashboard View (Pipeline Banner + Report + Exports + Advisor Chat)"]
-        ValidatorView --> AxiosClient["Axios API Client Layer (/api/v1)"]
+flowchart TB
+    subgraph ClientTier ["Presentation Layer (React 19 + Vite + Tailwind on Vercel)"]
+        User["Founder / Investor / Mentor"] --> SPA["React 19 Lazy-Loaded Routes (App.jsx)"]
+        SPA --> InputUI["IdeaInputCard & WritingTipsCard (Alnum + Length Guards)"]
+        SPA --> LoadingUI["ValidationLoadingState (Estimated Stage Progress)"]
+        SPA --> ReportUI["ReportView (14-Section Consulting Workspace + Transparency Drawer)"]
+        ReportUI --> Exporters["Markdown Tables, Print & Save-as-PDF (exportReport.js)"]
+        ReportUI --> AdvisorUI["AdvisorPanel (Trade-Offs & Failure-Mode Q&A)"]
+        ReportUI --> FeedbackUI["ReportFeedbackBar (Ratings & Section Flags)"]
+        SPA --> AxiosClient["Axios HTTP Client (240s Timeout, Error Normalization)"]
     end
 
-    subgraph GatewayTier ["API Gateway Layer (FastAPI ASGI :8000)"]
-        AxiosClient -->|HTTP REST / JSON| FastAPIGateway["FastAPI Gateway"]
-        FastAPIGateway --> RouteControllers["Route Controllers (/api/v1 & root aliases)"]
+    subgraph GatewayTier ["API & Observability Gateway (FastAPI ASGI on Render)"]
+        AxiosClient -->|HTTPS JSON| FastAPI["FastAPI Application (main.py v1.2.0)"]
+        FastAPI --> Middleware["Observability & Security Middleware\n(X-Request-ID, X-Response-Time-Ms, RateLimit 429, Security Headers)"]
+        Middleware --> Routers["Versioned Routers (/api/v1/* + Root Aliases)"]
     end
 
-    subgraph OrchestratedPipeline ["Sequential Multi-Agent Pipeline (ValidationOrchestrator + PipelineContext)"]
-        RouteControllers --> HealthRoute["Health API (/health)"]
-        RouteControllers --> IdeaRoute["Validation API (/idea/validate)"]
-        RouteControllers --> SearchRoute["Search API (/search/market)"]
-        RouteControllers --> AdvisorRoute["Advisor API (/advisor/chat)"]
+    subgraph OrchestrationTier ["Multi-Agent Orchestration & Decision Core"]
+        Routers --> Health["/health/ (Readiness Booleans)"]
+        Routers --> IdeaEp["/idea/validate & /idea/{id}"]
+        Routers --> SearchEp["/search/market"]
+        Routers --> AdvisorEp["/advisor/chat & /advisor/session/{id}"]
+        Routers --> FeedbackEp["/feedback/ & /feedback/{report_id}"]
 
-        IdeaRoute --> Orchestrator["ValidationOrchestrator (PipelineContext)"]
-        Orchestrator --> IdeaAgent["1. IdeaAgent"]
-        IdeaAgent --> SearchAgent["2. SearchAgent (Tavily)"]
-        SearchAgent --> MarketAgent["3. MarketAgent"]
-        MarketAgent --> CompetitorAgent["4. CompetitorAgent"]
-        CompetitorAgent --> SWOTAgent["5. SWOTAgent"]
-        SWOTAgent --> MVPAgent["6. MVPRecommendationAgent"]
-        MVPAgent --> GTMAgent["7. GoToMarketStrategyAgent"]
-        GTMAgent --> ReportAgent["ReportAgent (Dossier Synthesis)"]
-        ReportAgent --> AdvisorService["AdvisorService (Cached PipelineContext)"]
-        AdvisorRoute --> AdvisorService
-        AdvisorService --> AdvisorAgent["8. AdvisorAgent (Cached Q&A)"]
+        IdeaEp --> Orch["ValidationOrchestrator (PipelineContext)"]
+        Orch --> A1["1. IdeaAgent (Critical)"]
+        A1 --> A2["2. SearchAgent (4 Parallel Queries, Critical)"]
+        A2 --> A3["3. MarketAgent (Critical)"]
+        A3 --> A4["4. CompetitorAgent (Critical)"]
+        A4 --> A5["5. SWOTAgent (Non-Critical Fallback)"]
+        A5 --> A6["6. MVPRecommendationAgent (Non-Critical Fallback)"]
+        A6 --> A7["7. GoToMarketStrategyAgent (Non-Critical Fallback)"]
+        A7 --> DE["8. StrategicDecisionEngine (Deterministic Consistency + 11-Factor Scorecard)"]
+        DE --> RA["9. ReportAgent (Dossier Synthesis + Source/Gap Transparency)"]
+        RA --> AC["AdvisorService Cache (200 LRU Sessions)"]
+        AdvisorEp --> AC
+        AC --> AA["10. AdvisorAgent (Cached Follow-Up Q&A)"]
+        FeedbackEp --> FS["FeedbackService (500 Bounded Records)"]
     end
 
-    subgraph ExternalServices ["External Intelligence Services"]
-        LLMService["LLMService (Groq LPU + Fallbacks)"] --> GroqAPI["Groq Cloud API"]
-        TavilyService["TavilySearchService"] --> TavilyAPI["Tavily AI Search API"]
+    subgraph ExternalServices ["External AI & Web Search Services"]
+        LLM["LLMService (Groq Primary + Backup Cascade + JSON Repair)"] --> Groq["Groq Cloud LPU API"]
+        Tavily["TavilySearchService"] --> TavilyAPI["Tavily Live Search API"]
     end
+
+    A1 -.-> LLM
+    A3 -.-> LLM
+    A4 -.-> LLM
+    A5 -.-> LLM
+    A6 -.-> LLM
+    A7 -.-> LLM
+    AA -.-> LLM
+    A2 -.-> Tavily
 ```
 
 ---
 
-## 3. Core Layers & Responsibilities
+## 3. Pipeline Architecture Summary
 
-### 3.1 Presentation Layer (`frontend/src/`)
-* **Dashboard & Pipeline UX:** Displays the 8-stage `PipelineProgressBanner`, `QuickSummaryGrid`, structured Market/Competitor/SWOT/MVP/Go-To-Market cards, sticky desktop/mobile navigation (`ReportNavigation.jsx`), Markdown/Copy/Print/PDF export (`exportReport.js`), and interactive **Ask Your AI Startup Advisor** chat (`AdvisorPanel.jsx`).
-* **Resilient API Client (`src/api/client.js` & `ideaApi.js`):** Standardizes `/api/v1` base URL resolution and error formatting.
+### 3.1 Frontend Architecture (`frontend/src/`)
+- **Code Splitting (`vite.config.js`, `App.jsx`):** `React.lazy` splits `HomePage`, `ValidatorPage`, `AboutPage`, and `NotFoundPage`, while Rollup `manualChunks` separates `react-vendor` and `ui-icons`.
+- **Consulting Workspace (`ReportView.jsx`, `StrategicVisuals.jsx`):** Organizes all 14 rendered sections (`11` Milestone 4 canonical deliverables + Investor/Founder Lens & Advisor context) across 5 WCAG keyboard-accessible tabs (`ArrowLeft`/`ArrowRight`/`Home`/`End`), plus a collapsible **Sources, Confidence & Missing Evidence** transparency drawer that auto-expands in Print/PDF.
+- **Resilient Export Pipeline (`exportReport.js`, `index.css`):** Escapes Markdown pipes/newlines, formats Competitor Matrix & Business Scorecard tables, converts nested objects safely via `humanizeItem()`, configures `@media print` A4 page/table rules, and surfaces timed export status/Retry banners.
 
-### 3.2 API Gateway Layer (`backend/app/api/routes/`)
-* `GET /api/v1/health/`: Liveness and readiness check.
-* `POST /api/v1/idea/validate` (alias `/idea/validate`): Triggers `ValidationOrchestrator`, stores cached `PipelineContext` in `AdvisorService`, and returns `ApiResponse[IdeaValidationResponse]`.
-* `GET /api/v1/idea/{idea_id}`: Retrieves validation dossier.
-* `POST /api/v1/search/market`: Direct web search queries via `SearchAgent` / Tavily.
-* `POST /api/v1/advisor/chat` (plus `GET`/`DELETE /advisor/session/{session_id}`): Multi-turn advisory Q&A over cached session state without external search re-runs.
-
-### 3.3 Orchestrator, Services & Agent Layer (`backend/app/`)
-* **Sequential Orchestration (`orchestrator.py`):** Stages 1–4 (`Idea`, `Search`, `Market`, `Competitor`) are critical; Stages 5–7 (`SWOT`, `MVP`, `Go-To-Market`) isolate non-critical failures gracefully with structured warning logs while preserving all upstream sections.
-* **Shared Context Helpers (`utils/helpers.py`):** Centralizes deduplication and compact context summarization across `SWOTAgent`, `MVPRecommendationAgent`, `GoToMarketStrategyAgent`, and `AdvisorService`.
-* **Session Caching (`services/advisor_service.py`):** Thread-safe LRU cache holding `PipelineContext.advisor_context` and sliding conversation history per `session_id`.
+### 3.2 Backend Architecture (`backend/app/`)
+- **Middleware (`main.py`, `core/security.py`, `core/logging.py`):**
+  - Correlation `X-Request-ID` propagated via `contextvars.ContextVar` into every log line (`[req_...]`).
+  - Thread-safe sliding-window `InMemoryRateLimiter` (`20 req/min` pipeline endpoints, `120 req/min` general outside `ENVIRONMENT=test`).
+  - Defensive HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`) + strict CORS method allowlist (`GET`, `POST`, `DELETE`, `OPTIONS`).
+- **Search Pipeline (`search_agent.py`, `utils/validation.py`):** Executes 4 targeted Tavily queries concurrently (`ThreadPoolExecutor`), drops job-board/social spam domains (`_LOW_VALUE_DOMAINS`), enforces `max_per_domain=2` diversity caps, and sorts results by descending relevance `score`.
+- **Decision, Report, Advisor & Feedback Pipelines:** Run deterministically inside `ValidationOrchestrator` (`PipelineContext`), `ReportAgent`, `AdvisorService`, and `FeedbackService` with thread-safe bounded `OrderedDict` stores.

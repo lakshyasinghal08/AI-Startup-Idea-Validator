@@ -8,10 +8,10 @@ export const AboutPage = () => {
       {/* Header */}
       <div className="border-b border-slate-200 pb-5 space-y-1.5">
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-          About the Platform
+          Methodology &amp; Platform Architecture
         </h1>
         <p className="text-sm sm:text-base text-slate-600">
-          Infosys Springboard Virtual Internship 7.0 &bull; Architecture & Multi-Agent Design
+          Evidence-grounded multi-agent intelligence built on FastAPI, Groq LPU inference, and Tavily Live Search
         </p>
       </div>
 
@@ -79,17 +79,14 @@ export const AboutPage = () => {
         </Card>
 
         <Card
-          title="Program & Source Repository"
-          subtitle="Open Source Engineering Metadata"
+          title="Documentation & Source Repository"
+          subtitle="Architecture specifications and open-source codebase"
           icon={BookOpen}
           iconClassName="text-emerald-600 bg-emerald-50 border-emerald-100"
         >
           <div className="text-sm text-slate-700 space-y-2.5">
-            <p>
-              <strong className="text-slate-900">Program:</strong> Infosys Springboard Virtual Internship 7.0
-            </p>
             <p className="flex items-center gap-1.5">
-              <strong className="text-slate-900">Project Lead:</strong>
+              <strong className="text-slate-900">Maintainer:</strong>
               <a
                 href="https://github.com/lakshyasinghal08"
                 target="_blank"
@@ -101,7 +98,7 @@ export const AboutPage = () => {
               </a>
             </p>
             <p className="flex items-center gap-1.5">
-              <strong className="text-slate-900">Repository:</strong>
+              <strong className="text-slate-900">Source Code:</strong>
               <a
                 href="https://github.com/lakshyasinghal08/AI-Startup-Idea-Validator"
                 target="_blank"
@@ -109,6 +106,18 @@ export const AboutPage = () => {
                 className="text-blue-600 hover:underline font-medium inline-flex items-center gap-1"
               >
                 <span>lakshyasinghal08/AI-Startup-Idea-Validator</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
+            </p>
+            <p className="flex items-center gap-1.5">
+              <strong className="text-slate-900">Interactive API:</strong>
+              <a
+                href="https://ai-startup-idea-validator-rlfz.onrender.com/docs"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 hover:underline font-medium inline-flex items-center gap-1"
+              >
+                <span>OpenAPI / Swagger Documentation</span>
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             </p>

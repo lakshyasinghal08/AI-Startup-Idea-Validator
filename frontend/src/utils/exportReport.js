@@ -4,9 +4,59 @@
  * copying or direct `.md` file download using only native browser APIs.
  */
 
+const humanizeItem = (item) => {
+  if (item == null) return 'Not specified';
+  if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') {
+    return String(item).trim() || 'Not specified';
+  }
+  if (Array.isArray(item)) {
+    return item.map(humanizeItem).join('; ');
+  }
+  if (typeof item === 'object') {
+    const primary =
+      item.statement ||
+      item.recommendation ||
+      item.name ||
+      item.title ||
+      item.metric ||
+      item.criterion ||
+      item.risk ||
+      item.gap ||
+      item.description;
+    const secondary = item.reasoning || item.mitigation || item.target || item.threshold || '';
+    if (primary && secondary) return `${String(primary).trim()} — ${String(secondary).trim()}`;
+    if (primary) return String(primary).trim();
+    return Object.entries(item)
+      .filter(([, v]) => v !== null && v !== undefined && v !== '')
+      .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${typeof v === 'object' ? humanizeItem(v) : String(v)}`)
+      .join(' | ');
+  }
+  return String(item);
+};
+
+const escapeMdCell = (value) =>
+  String(value ?? 'N/A')
+    .replace(/\r?\n+/g, ' ')
+    .replace(/\|/g, '\\|')
+    .trim() || 'N/A';
+
+const formatSourceLink = (raw) => {
+  const txt = String(raw || '').trim();
+  if (!txt || txt.startsWith('Not available')) return 'Not available from search results';
+  if (/^https?:\/\//i.test(txt)) {
+    try {
+      const host = new URL(txt).hostname.replace(/^www\./, '');
+      return `[${host}](${txt})`;
+    } catch {
+      return txt;
+    }
+  }
+  return txt;
+};
+
 const formatList = (items, prefix = '-') => {
   if (!Array.isArray(items) || items.length === 0) return `${prefix} Not specified`;
-  return items.map((item) => `${prefix} ${typeof item === 'string' ? item : JSON.stringify(item)}`).join('\n');
+  return items.map((item) => `${prefix} ${humanizeItem(item)}`).join('\n');
 };
 
 const formatMvpSection = (mvp) => {
@@ -218,53 +268,6 @@ const formatGtmSection = (gtm) => {
   return lines.join('\n');
 };
 
-const formatDecisionSection = (decision) => {
-  if (!decision?.executive_decision) return '';
-  const exec = decision.executive_decision;
-  const lines = [
-    '## Executive Decision Brief',
-    `- **Verdict:** ${exec.verdict || 'N/A'} (${exec.verdict_confidence || 'Moderate'} Confidence)`,
-    exec.should_proceed_rationale || '',
-    '',
-  ];
-
-  if (Array.isArray(exec.top_three_priorities) && exec.top_three_priorities.length > 0) {
-    lines.push('### Top 3 Priorities', formatList(exec.top_three_priorities, '1.'), '');
-  }
-  if (Array.isArray(exec.immediate_next_actions) && exec.immediate_next_actions.length > 0) {
-    lines.push('### Immediate Next Actions', formatList(exec.immediate_next_actions), '');
-  }
-  if (exec.recommended_first_milestone) {
-    lines.push(`**Recommended First Milestone:** ${exec.recommended_first_milestone}`, '');
-  }
-  if (Array.isArray(exec.critical_assumptions_to_validate) && exec.critical_assumptions_to_validate.length > 0) {
-    lines.push('### Critical Assumptions to Validate', formatList(exec.critical_assumptions_to_validate), '');
-  }
-  if (Array.isArray(decision.business_scorecard) && decision.business_scorecard.length > 0) {
-    lines.push('### Business Scorecard');
-    decision.business_scorecard.forEach((s) => {
-      lines.push(`- **${s.dimension}:** ${s.rating} — ${s.explanation}`);
-    });
-    lines.push('');
-  }
-  if (Array.isArray(decision.prioritized_decisions) && decision.prioritized_decisions.length > 0) {
-    lines.push('### Prioritized Decision Matrix');
-    decision.prioritized_decisions.forEach((d) => {
-      lines.push(
-        `- **#${d.rank} [${d.priority}] ${d.recommendation}** | Evidence: ${d.evidence} | Impact: ${d.business_impact} | Risk: ${d.risk} | Confidence: ${d.confidence}`
-      );
-    });
-    lines.push('');
-  }
-  if (decision.consistency_report && Array.isArray(decision.consistency_report.issues) && decision.consistency_report.issues.length > 0) {
-    lines.push('### Cross-Agent Consistency Notes');
-    decision.consistency_report.issues.forEach((i) => {
-      lines.push(`- **${i.area} (${i.severity}):** ${i.conflict_description} -> *Resolution:* ${i.resolution}`);
-    });
-    lines.push('');
-  }
-  return lines.join('\n');
-};
 
 export const generateMarkdownReport = (report) => {
   if (!report) return '';
@@ -280,10 +283,7 @@ export const generateMarkdownReport = (report) => {
   const rawGap =
     report.competitor_analysis?.market_gap ||
     (Array.isArray(report.competitor_analysis?.market_gaps) ? report.competitor_analysis.market_gaps[0] : '');
-  const marketGapText =
-    rawGap && typeof rawGap === 'object'
-      ? rawGap.gap || rawGap.opportunity || rawGap.unmet_customer_need || 'N/A'
-      : rawGap || 'N/A';
+  const marketGapText = rawGap ? humanizeItem(rawGap) : 'N/A';
   const swot = report.swot_analysis || report.swot || {};
   const recs = report.recommendations || [];
   const risks = report.risks || report.potential_risks || [];
@@ -296,7 +296,7 @@ export const generateMarkdownReport = (report) => {
         `- **Session ID:** \`${report.id || 'N/A'}\``,
         `- **Grounded Sections Cached:** Startup Idea, Market Analysis, Competitor Analysis, SWOT Analysis${report.mvp_recommendations ? ', MVP Recommendations' : ''}${report.gtm_strategy ? ', Go-To-Market Strategy' : ''}`,
         report.advisor_context?.competitor_analysis?.market_gap
-          ? `- **Primary Strategic Gap:** ${report.advisor_context.competitor_analysis.market_gap}`
+          ? `- **Primary Strategic Gap:** ${humanizeItem(report.advisor_context.competitor_analysis.market_gap)}`
           : null,
         '',
       ]
@@ -306,25 +306,25 @@ export const generateMarkdownReport = (report) => {
 
   const compSection =
     comps.length > 0
-      ? comps
-          .map((c) => {
-            if (typeof c === 'string') return `### ${c}`;
-            const strengths = Array.isArray(c.strengths) ? c.strengths.join('; ') : 'N/A';
-            const weaknesses = Array.isArray(c.weaknesses)
-              ? c.weaknesses.join('; ')
-              : c.vulnerability || 'N/A';
-            return [
-              `### ${c.name || 'Competitor'}`,
-              `- **Position:** ${c.market_position || 'Market Player'}`,
-              `- **Offering:** ${c.offering || 'N/A'}`,
-              `- **Target Market:** ${c.target_market || 'N/A'}`,
-              `- **Pricing:** ${c.pricing || 'Not available from current search results.'}`,
-              `- **Strengths:** ${strengths}`,
-              `- **Weaknesses:** ${weaknesses}`,
-              `- **Source:** ${c.source || 'N/A'}`,
-            ].join('\n');
-          })
-          .join('\n\n')
+      ? [
+          '| Competitor | Position | Pricing | Key Strengths | Key Weaknesses | Source |',
+          '| :--- | :--- | :--- | :--- | :--- | :--- |',
+          ...comps.map((c) => {
+            if (typeof c === 'string') {
+              return `| **${escapeMdCell(c)}** | Market Player | Not available | Listed in market snippets | Manual / unverified weaknesses | Search evidence |`;
+            }
+            const strengths = Array.isArray(c.strengths) && c.strengths.length > 0 ? c.strengths.join('; ') : 'Not specified';
+            const weaknesses =
+              Array.isArray(c.weaknesses) && c.weaknesses.length > 0
+                ? c.weaknesses.join('; ')
+                : c.vulnerability || 'Not specified';
+            return `| **${escapeMdCell(c.name || 'Competitor')}** | ${escapeMdCell(
+              c.market_position || 'Market Player'
+            )} | ${escapeMdCell(c.pricing || 'Not available from current search results.')} | ${escapeMdCell(
+              strengths
+            )} | ${escapeMdCell(weaknesses)} | ${formatSourceLink(c.source)} |`;
+          }),
+        ].join('\n')
       : '- No direct competitors identified in current search evidence.';
 
   const decision = report.strategic_decision;
@@ -339,8 +339,17 @@ export const generateMarkdownReport = (report) => {
 
   const scorecardLines =
     Array.isArray(decision?.business_scorecard) && decision.business_scorecard.length > 0
-      ? decision.business_scorecard.map((s) => `- **${s.dimension}:** ${s.rating} (${s.tier_level}/5) — ${s.explanation}`).join('\n')
-      : `- **Overall Viability:** ${overall}/100 | Feasibility: ${feasibility}/100 | Demand: ${demand}/100 | Uniqueness: ${uniqueness}/100`;
+      ? [
+          '| Dimension | Rating | Tier | Explanation |',
+          '| :--- | :---: | :---: | :--- |',
+          ...decision.business_scorecard.map(
+            (s) =>
+              `| **${escapeMdCell(s.dimension)}** | ${escapeMdCell(s.rating)} | ${s.tier_level ?? 3}/5 | ${escapeMdCell(
+                s.explanation
+              )} |`
+          ),
+        ].join('\n')
+      : `| Overall Viability | Feasibility | Market Demand | Uniqueness |\n| :---: | :---: | :---: | :---: |\n| **${overall}/100** | ${feasibility}/100 | ${demand}/100 | ${uniqueness}/100 |`;
 
   const priorityLines =
     Array.isArray(decision?.prioritized_decisions) && decision.prioritized_decisions.length > 0
@@ -355,10 +364,10 @@ export const generateMarkdownReport = (report) => {
   const founder = decision?.founder_intelligence;
   const investor = decision?.investor_intelligence;
   const roadmapLines = [
-    `- **Next 7 Days:** ${founder?.highest_leverage_actions?.[0] || execDecision?.immediate_next_actions?.[0] || 'Validate buyer pain and pricing sensitivity.'}`,
-    `- **Next 30 Days:** ${founder?.fastest_validation || execDecision?.recommended_first_milestone || 'Build lean core loop and pilot with initial design partners.'}`,
-    `- **Next 90 Days:** ${founder?.early_traction || 'Convert beta cohort to paid recurring customers and validate retention.'}`,
-    `- **Future Growth:** ${investor?.growth_potential || opps[0] || 'Expand into adjacent buyer segments after unit economics hold.'}`,
+    `- **Next 7 Days:** ${humanizeItem(founder?.highest_leverage_actions?.[0] || execDecision?.immediate_next_actions?.[0] || 'Validate buyer pain and pricing sensitivity.')}`,
+    `- **Next 30 Days:** ${humanizeItem(founder?.fastest_validation || execDecision?.recommended_first_milestone || 'Build lean core loop and pilot with initial design partners.')}`,
+    `- **Next 90 Days:** ${humanizeItem(founder?.early_traction || 'Convert beta cohort to paid recurring customers and validate retention.')}`,
+    `- **Future Growth:** ${humanizeItem(investor?.growth_potential || opps[0] || 'Expand into adjacent buyer segments after unit economics hold.')}`,
   ].join('\n');
 
   const consistencyLines =
@@ -372,6 +381,32 @@ export const generateMarkdownReport = (report) => {
         ].join('\n')
       : '';
 
+  const formatAdvisoryBrief = (dec) => {
+    if (!dec) return '';
+    const extraLines = [];
+    if (dec.investor_intelligence) {
+      const inv = dec.investor_intelligence;
+      extraLines.push('### Investor Diligence Lens');
+      if (inv.investment_readiness) extraLines.push(`- **Investment Readiness:** ${inv.investment_readiness}`);
+      if (inv.monetization_potential) extraLines.push(`- **Monetization Potential:** ${inv.monetization_potential}`);
+      if (inv.capital_efficiency) extraLines.push(`- **Capital Efficiency:** ${inv.capital_efficiency}`);
+      if (inv.founder_execution_risk) extraLines.push(`- **Execution Watchout:** ${inv.founder_execution_risk}`);
+      extraLines.push('');
+    }
+    if (dec.founder_intelligence) {
+      const fnd = dec.founder_intelligence;
+      extraLines.push('### Founder Strategic Trade-Offs');
+      if (Array.isArray(fnd.decision_tradeoffs) && fnd.decision_tradeoffs.length > 0) {
+        extraLines.push(formatList(fnd.decision_tradeoffs));
+      }
+      extraLines.push('');
+    }
+    return extraLines.join('\n');
+  };
+
+  const sourceUrls = Array.isArray(market.source_urls) ? market.source_urls : [];
+  const missingEvidence = Array.isArray(market.missing_evidence) ? market.missing_evidence : [];
+
   return [
     '# AI Startup Validator — Investor-Grade Strategy Dossier',
     '',
@@ -379,7 +414,7 @@ export const generateMarkdownReport = (report) => {
     `### ${title}`,
     `- **Prepared By:** AI Startup Idea Validator (Multi-Agent Strategy Advisory)`,
     `- **Industry:** ${report.industry || 'N/A'} | **Business Model:** ${report.business_model || 'N/A'}`,
-    `- **Report ID:** \`${report.id || 'N/A'}\` | **Date:** ${generatedDate} | **Version:** v1.0`,
+    `- **Report ID:** \`${report.id || 'N/A'}\` | **Date:** ${generatedDate} | **Version:** v1.2`,
     `- **Strategic Verdict:** **${verdict}** (${confidence} Confidence) | **Overall Index:** ${overall}/100`,
     '---',
     '',
@@ -402,10 +437,10 @@ export const generateMarkdownReport = (report) => {
     '## 1. Executive Summary',
     execDecision?.should_proceed_rationale || report.executive_summary || report.summary || '',
     '',
-    `- **Biggest Opportunity:** ${execDecision?.top_opportunities?.[0] || opps[0] || marketGapText}`,
-    `- **Biggest Risk:** ${execDecision?.top_risks?.[0] || risks[0] || 'Execution risk'}`,
-    `- **Market Attractiveness:** ${market.cagr || market.tam || `${demand}/100 demand signal`}`,
-    `- **Recommended Next Action:** ${execDecision?.immediate_next_actions?.[0] || recs[0] || 'Validate with design partners'}`,
+    `- **Biggest Opportunity:** ${humanizeItem(execDecision?.top_opportunities?.[0] || opps[0] || marketGapText)}`,
+    `- **Biggest Risk:** ${humanizeItem(execDecision?.top_risks?.[0] || risks[0] || 'Execution risk')}`,
+    `- **Market Attractiveness:** ${humanizeItem(market.cagr || market.tam || `${demand}/100 demand signal`)}`,
+    `- **Recommended Next Action:** ${humanizeItem(execDecision?.immediate_next_actions?.[0] || recs[0] || 'Validate with design partners')}`,
     '',
     '## 2. Startup Overview',
     `- **Venture Summary:** ${report.startup_overview || report.idea_overview || ''}`,
@@ -422,11 +457,14 @@ export const generateMarkdownReport = (report) => {
     '## 4. Market Analysis',
     report.market_research || '',
     '',
-    `- **TAM:** ${market.tam || 'N/A'}`,
-    `- **SAM:** ${market.sam || 'N/A'}`,
-    `- **SOM:** ${market.som || 'N/A'}`,
-    `- **CAGR:** ${market.cagr || 'N/A'}`,
+    `- **TAM:** ${market.tam || 'Not available from current search results.'}`,
+    `- **SAM:** ${market.sam || 'Not available from current search results.'}`,
+    `- **SOM:** ${market.som || 'Define initial 12-month revenue wedge'}`,
+    `- **CAGR:** ${market.cagr || 'Not available from current search results.'}`,
+    `- **Evidence Confidence:** ${confidence}${market.evidence_note ? ` — ${market.evidence_note}` : ''}`,
     '',
+    ...(sourceUrls.length > 0 ? ['### Verified Web Sources', ...sourceUrls.map((u) => `- ${formatSourceLink(u)}`), ''] : []),
+    ...(missingEvidence.length > 0 ? ['### Missing Evidence & Uncertainty Disclosures', formatList(missingEvidence), ''] : []),
     '### Key Market Trends',
     formatList(report.market_trends || market.trends || []),
     '',
@@ -473,7 +511,7 @@ export const generateMarkdownReport = (report) => {
     '',
     '## 13. Advisor Recommendations',
     ...(advisorSection ? [advisorSection] : ['- Ask the Conversational Advisor interactive follow-up questions over this report.']),
-    ...(report.strategic_decision ? [formatDecisionSection(report.strategic_decision)] : []),
+    ...(report.strategic_decision ? [formatAdvisoryBrief(report.strategic_decision)] : []),
     '## 14. Final Verdict',
     report.final_conclusion || '',
     '',
@@ -481,21 +519,24 @@ export const generateMarkdownReport = (report) => {
 };
 
 export const downloadMarkdownFile = (report) => {
+  if (!report) throw new Error('No validation report loaded to export.');
   const markdown = generateMarkdownReport(report);
   const slug = (report?.title || 'startup-validation')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
+  const filename = `${slug || 'startup-validation'}-report.md`;
 
   const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${slug || 'startup-validation'}-report.md`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+  return { ok: true, filename };
 };
 
 export const copyReportToClipboard = async (report) => {
@@ -516,12 +557,35 @@ export const copyReportToClipboard = async (report) => {
   return ok;
 };
 
+export const downloadJsonFile = (report) => {
+  if (!report) throw new Error('No validation report loaded to export.');
+  const slug = (report?.title || 'startup-validation')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  const filename = `${slug || 'startup-validation'}-report.json`;
+
+  const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  return { ok: true, filename };
+};
+
 export const printOrSaveAsPdf = (report) => {
   const prevTitle = document.title;
   const cleanName = (report?.title || 'Startup-Validation').replace(/[^\w\s-]/g, '').trim();
   document.title = `${cleanName || 'Startup-Validation'} - Validation Dossier`;
-  window.print();
-  setTimeout(() => {
+  const restore = () => {
     document.title = prevTitle;
-  }, 500);
+    window.removeEventListener('afterprint', restore);
+  };
+  window.addEventListener('afterprint', restore);
+  window.print();
+  setTimeout(restore, 3000);
 };

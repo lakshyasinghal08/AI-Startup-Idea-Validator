@@ -367,7 +367,7 @@ REQUIREMENTS:
             system_prompt=MVP_RECOMMENDATION_PROMPT,
             user_prompt=user_prompt,
             temperature=0.2,
-            max_tokens=2600,
+            max_tokens=4096,
         )
 
         if not isinstance(result, dict):

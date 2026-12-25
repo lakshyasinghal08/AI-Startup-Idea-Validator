@@ -14,6 +14,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.security import sanitize_untrusted_text
+
 
 class IdeaCreateRequest(BaseModel):
     """
@@ -22,6 +24,7 @@ class IdeaCreateRequest(BaseModel):
     """
     idea: str | None = Field(
         default=None,
+        max_length=5000,
         description="Single natural language startup idea description",
         examples=["I want to build an AI platform that helps students prepare for interviews."],
     )
@@ -33,16 +36,19 @@ class IdeaCreateRequest(BaseModel):
     )
     problem_statement: str | None = Field(
         default=None,
+        max_length=5000,
         description="The core problem the startup intends to solve",
         examples=["Freight carriers lose 15% of annual operating budget on suboptimal fuel routing."],
     )
     solution: str | None = Field(
         default=None,
+        max_length=5000,
         description="The proposed product or technological solution",
         examples=["AI-powered smart routing system reducing fuel consumption and emissions."],
     )
     description: str | None = Field(
         default=None,
+        max_length=5000,
         description="Composite elevator pitch and problem-solution description",
     )
     target_market: str | None = Field(
@@ -59,25 +65,47 @@ class IdeaCreateRequest(BaseModel):
     )
     monetization_model: str | None = Field(
         default=None,
+        max_length=300,
         description="Business and revenue model",
         examples=["B2B SaaS monthly recurring subscription"],
     )
     estimated_budget: str | None = Field(
         default=None,
+        max_length=300,
         description="Initial planned budget or capital outlay",
         examples=["$50,000"],
     )
     additional_info: str | None = Field(
         default=None,
+        max_length=5000,
         description="Any additional information, traction, or founder context",
     )
 
     @model_validator(mode="after")
     def sync_fields(self):
-        """Ensure title, description, and target_market are populated."""
+        """Sanitize untrusted text inputs and ensure title, description, and target_market are populated."""
+        self.idea = sanitize_untrusted_text(self.idea)
+        self.title = sanitize_untrusted_text(self.title)
+        self.problem_statement = sanitize_untrusted_text(self.problem_statement)
+        self.solution = sanitize_untrusted_text(self.solution)
+        self.description = sanitize_untrusted_text(self.description)
+        self.target_market = sanitize_untrusted_text(self.target_market)
+        self.target_audience = sanitize_untrusted_text(self.target_audience)
+        self.monetization_model = sanitize_untrusted_text(self.monetization_model)
+        self.estimated_budget = sanitize_untrusted_text(self.estimated_budget)
+        self.additional_info = sanitize_untrusted_text(self.additional_info)
+
         raw_text = (self.idea or self.description or "").strip()
         if not raw_text and not self.title and not self.problem_statement:
             raise ValueError("Startup idea description or title must be provided.")
+
+        combined_signal = "".join(
+            ch for ch in (raw_text or self.title or self.problem_statement or "") if ch.isalnum()
+        )
+        if len(combined_signal) < 5:
+            raise ValueError(
+                "Please provide at least 5 alphanumeric characters describing your startup idea."
+            )
 
         if not self.description:
             if self.idea:
@@ -556,8 +584,8 @@ class AdvisorChatRequest(BaseModel):
 
     @model_validator(mode="after")
     def strip_inputs(self):
-        self.session_id = self.session_id.strip()
-        self.message = self.message.strip()
+        self.session_id = sanitize_untrusted_text(self.session_id) or ""
+        self.message = sanitize_untrusted_text(self.message) or ""
         if not self.session_id:
             raise ValueError("session_id cannot be empty.")
         if not self.message:
@@ -581,4 +609,41 @@ class ConversationalAdvisorOutput(BaseModel):
         elif self.follow_up_prompts and not self.follow_up_questions:
             self.follow_up_questions = list(self.follow_up_prompts)
         return self
+
+
+class ReportFeedbackRequest(BaseModel):
+    """Structured optional founder feedback submitted on a validation report."""
+    report_id: str = Field(..., min_length=1, max_length=120, description="Validation report ID")
+    helpful: bool = Field(..., description="Whether the report helped decision making")
+    rating: int | None = Field(default=None, ge=1, le=5, description="Optional 1-5 quality rating")
+    inaccurate_sections: list[str] = Field(
+        default_factory=list,
+        description="Optional report sections flagged as inaccurate or unclear",
+    )
+    comment: str = Field(
+        default="",
+        max_length=1500,
+        description="Optional qualitative improvement suggestion",
+    )
+
+    @model_validator(mode="after")
+    def normalize_feedback(self):
+        self.report_id = sanitize_untrusted_text(self.report_id) or ""
+        if not self.report_id:
+            raise ValueError("report_id cannot be empty.")
+        self.comment = sanitize_untrusted_text(self.comment) or ""
+        self.inaccurate_sections = [
+            s.strip() for s in self.inaccurate_sections if isinstance(s, str) and s.strip()
+        ][:14]
+        return self
+
+
+class ReportFeedbackResponse(BaseModel):
+    """Acknowledgment payload returned after storing report feedback."""
+    success: bool = True
+    feedback_id: str
+    report_id: str
+    helpful: bool
+    recorded_at: str
+    message: str = "Feedback recorded. Thank you for helping improve validation accuracy."
 
