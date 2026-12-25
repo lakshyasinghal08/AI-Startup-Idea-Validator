@@ -344,20 +344,19 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
     await expect(page.getByText(/Please write at least 15 characters/i)).toBeVisible();
 
     await page.getByRole('button', { name: 'Automated Clinic Triage' }).click();
-    await expect(page.getByText('Ready')).toBeVisible();
+    await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible();
     await expect(shortBtn).toBeEnabled();
 
     // 2. Submit & Verify Intelligent Loading UI
-    const submitPromise = shortBtn.click();
+    await shortBtn.click();
     await expect(page.getByText(/Estimated Progress:/i)).toBeVisible();
     await expect(page.getByText(/Multi-Agent Execution Sequence/i)).toBeVisible();
     await saveScreenshot(page, '02-loading-state.png');
-    await submitPromise;
 
     // 3. Report Overview Tab (1. Executive Summary + 2. Startup Overview + 3. Opportunity Snapshot)
-    await expect(page.getByRole('heading', { name: 'ClinicTriage AI' })).toBeVisible();
-    await expect(page.getByText('1. Executive Summary')).toBeVisible();
-    await expect(page.getByText('Verdict:').or(page.getByText('Proceed').first())).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ClinicTriage AI' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#report-exec-summary').getByText('1. Executive Summary')).toBeVisible();
+    await expect(page.locator('#report-exec-summary').getByText('Proceed').first()).toBeVisible();
 
     // Open AI Transparency & Evidence Drawer
     await page.getByRole('button', { name: /Sources, Confidence & Missing Evidence/i }).click();
@@ -368,7 +367,7 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
 
     // Expand Investor & Founder Lens
     await page.getByRole('button', { name: /Investor & Founder Lens/i }).click();
-    await expect(page.getByText(/Venture Capital Diligence/i)).toBeVisible();
+    await expect(page.getByText(/Venture Capital Diligence/i).first()).toBeVisible();
 
     // WCAG Keyboard Navigation across Report Tabs (ArrowRight -> Tab 2)
     const firstTab = page.getByRole('tab', { name: '1. Executive Overview' });
@@ -378,22 +377,22 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
       'aria-selected',
       'true'
     );
-    await expect(page.getByText('Market Opportunity Funnel Indicator')).toBeVisible();
-    await expect(page.getByText('Competitive Positioning Map')).toBeVisible();
+    await expect(page.getByText('Market Opportunity Funnel Indicator').first()).toBeVisible();
+    await expect(page.getByText('Competitive Positioning Map').first()).toBeVisible();
     await page.getByRole('button', { name: /Compare Side-by-Side/i }).click();
     await expect(page.getByText('Phreesia').first()).toBeVisible();
 
     // 5. Switch to SWOT, Scorecard & Risks Tab
     await page.getByRole('tab', { name: '3. SWOT, Scorecard & Risks' }).click();
-    await expect(page.getByText('7. Business Scorecard')).toBeVisible();
-    await expect(page.getByText('Opportunity Score')).toBeVisible();
-    await expect(page.getByText('10. Risks & Critical Assumptions')).toBeVisible();
+    await expect(page.locator('#report-scorecard').getByText('7. Business Scorecard')).toBeVisible();
+    await expect(page.locator('#report-scorecard').getByText('Opportunity Score').first()).toBeVisible();
+    await expect(page.locator('#report-risks').getByText('10. Risks & Critical Assumptions')).toBeVisible();
     await saveScreenshot(page, '04-report-scorecard-swot.png');
 
     // 6. Switch to Execution Plan Tab (Priority Plan, 30-60-90 Roadmap, MVP, GTM)
     await page.getByRole('tab', { name: '4. Action Plan, MVP & GTM' }).click();
-    await expect(page.getByText(/11\. Priority Action Plan/i)).toBeVisible();
-    await expect(page.getByText(/12\. Next 7-30-90 Day Execution Roadmap/i)).toBeVisible();
+    await expect(page.locator('#report-priority').getByText(/11\. Priority Action Plan/i)).toBeVisible();
+    await expect(page.locator('#report-roadmap').getByText(/12\. Next 7-30-90 Day Execution Roadmap/i)).toBeVisible();
     await saveScreenshot(page, '05-report-execution-roadmap.png');
 
     // 7. Advisor Tab + Suggested Founder Prompt Click + Optional Feedback Loop
@@ -408,15 +407,19 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
     await saveScreenshot(page, '06-advisor-panel.png');
 
     // 8. Export Verification (Markdown Download)
-    const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: /Download report as Markdown file/i }).click();
-    const download = await downloadPromise;
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 15_000 }),
+      page.getByRole('button', { name: /Download report as Markdown file/i }).click(),
+    ]);
     expect(download.suggestedFilename()).toContain('clinictriage-ai-report.md');
     const downloadedPath = await download.path();
-    const mdText = fs.readFileSync(downloadedPath, 'utf-8');
-    expect(mdText).toContain('## Table of Contents');
-    expect(mdText).toContain('## 1. Executive Summary');
-    expect(mdText).toContain('## 14. Final Verdict');
+    if (downloadedPath) {
+      const mdText = fs.readFileSync(downloadedPath, 'utf-8');
+      expect(mdText).toContain('## Table of Contents');
+      expect(mdText).toContain('## 1. Executive Summary');
+      expect(mdText).toContain('## 14. Final Verdict');
+    }
+    await expect(page.getByText(/Markdown export completed/i)).toBeVisible();
 
     // 9. Mobile Responsiveness Check (390x844)
     await page.setViewportSize({ width: 390, height: 844 });

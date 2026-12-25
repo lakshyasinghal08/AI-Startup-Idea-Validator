@@ -21,7 +21,7 @@
   <strong>An Enterprise-Grade Multi-Agent AI System for Automated Startup Idea Feasibility Scoring, Real-Time Market Intelligence via Tavily Search, Competitor Moat Analysis, and Management Consulting Dossier Synthesis.</strong>
 </p>
 
-[Live Web Application](https://ai-startup-idea-validator-zeta.vercel.app/) • [Interactive API Docs](https://ai-startup-idea-validator-rlfz.onrender.com/docs) • [Architecture PDF](docs/assets/architecture-overview.pdf) • [Story & 10-Slide Deck](docs/product-story-and-pitch.md) • [Interview Q&A & Review](docs/interview-prep-and-review.md) • [Security & Load Audit](docs/security-and-observability-audit.md) • [Portfolio Showcase](docs/portfolio-showcase.md)
+[Live Web Application](https://ai-startup-idea-validator-zeta.vercel.app/) • [Interactive API Docs](https://ai-startup-idea-validator-rlfz.onrender.com/docs) • [Architecture PDF](docs/assets/architecture-overview.pdf) • [Demo & Evaluation Package](docs/final-presentation-and-demo-package.md) • [Story & 10-Slide Deck](docs/product-story-and-pitch.md) • [Interview Q&A & Review](docs/interview-prep-and-review.md) • [Security & Load Audit](docs/security-and-observability-audit.md) • [Portfolio Showcase](docs/portfolio-showcase.md)
 
 </div>
 

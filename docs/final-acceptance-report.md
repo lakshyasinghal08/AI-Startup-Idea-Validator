@@ -6,7 +6,7 @@
 
 | Readiness Dimension | Verified State | Score / Rating | Evidence |
 | :--- | :--- | :---: | :--- |
-| **Backend Logic & Test Suite** | `122/122` tests passing, `ruff` `0` errors, `pyright` `0` errors | **100%** (Local Verified) | `pytest backend/tests -v` |
+| **Backend Logic & Test Suite** | `144/144` tests passing, `ruff` `0` errors, `pyright` `0` errors | **100%** (Local Verified) | `pytest backend/tests -v` |
 | **Frontend Build & Code Splitting** | Vite production bundle + vendor/route chunks (`5.33s`) | **100%** (Local Verified) | `npm --prefix frontend run build` |
 | **Chrome E2E & WCAG DOM Audit** | 8 E2E flows, `0` console errors, keyboard tabbing, single `<h1>`, mobile `390x844` | **100%** (Local Chrome) | Headless Chrome CDP E2E |
 | **Security & Observability** | Rate limits (`429`), HTTP headers, `max_length=5000`, `sanitize_untrusted_text`, `X-Request-ID`, `[]` secret matches | **95%** (Offline CVE audit N/A) | [`security-and-observability-audit.md`](security-and-observability-audit.md) |
@@ -47,7 +47,7 @@
 ---
 
 ## 4. Final Acceptance Checklist & Known Limitations
-- [x] Zero failing backend tests (`122/122` passed), zero `ruff` issues, zero `pyright` issues.
+- [x] Zero failing backend tests (`144/144` passed), zero `ruff` issues, zero `pyright` issues.
 - [x] Zero frontend Vite production build errors with route/vendor chunk splitting (`React.lazy` + `manualChunks`).
 - [x] Zero console/page errors and zero horizontal mobile overflow (`390x844`) verified in Chrome CDP E2E.
 - [x] Zero hardcoded secrets found across source, test, CI, and documentation directories.

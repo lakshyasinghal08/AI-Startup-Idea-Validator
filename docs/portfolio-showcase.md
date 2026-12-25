@@ -34,7 +34,7 @@
 1. **Slide 1 — The Problem:** Why 90%+ early-stage startups fail on market demand & why single-prompt chatbots amplify hallucinated validation.
 2. **Slide 2 — Multi-Agent Orchestration:** `ValidationOrchestrator` + `PipelineContext` driving Idea -> 4-Query Search -> Market -> Competitor -> SWOT -> MVP -> GTM -> `DecisionEngine`.
 3. **Slide 3 — Trust, Transparency & Decision Intelligence:** Anti-hallucination filter (`validation.py`), collapsible source/gap disclosures, 11-factor Scorecard, and Trade-off Advisor.
-4. **Slide 4 — Engineering Rigor & Security:** Route/vendor Vite code splitting, `InMemoryRateLimiter` (`429`), security headers, `X-Request-ID` tracing, and 122 pytest assertions.
+4. **Slide 4 — Engineering Rigor & Security:** Route/vendor Vite code splitting, `InMemoryRateLimiter` (`429`), security headers, `X-Request-ID` tracing, and 144 pytest assertions.
 5. **Slide 5 — Live Product Demo & Roadmap:** Walkthrough of generated 14-section report, live Vercel/Render deployment, and Milestone 4–5 persistence roadmap.
 
 ---
@@ -44,7 +44,7 @@
 ### Option A — AI Engineer Role
 > **AI Startup Idea Validator — Multi-Agent Strategic Decision Platform** *(FastAPI, Groq LPU, Tavily API, Pydantic v2, React 19)*
 > - **Problem & Complexity:** Designed an orchestrated 7-agent venture validation engine eliminating hallucinated market sizing and confirmation bias common in single-prompt LLM workflows.
-> - **Architecture & Impact:** Engineered a sequential `PipelineContext` coordinator driving parallel 4-query live web retrieval, domain-spam filtering, Groq model-cascade failover, truncated-JSON recovery, a cross-stage `DecisionEngine` consistency auditor, and a cache-grounded Conversational Advisor — delivering 14-section consulting dossiers verified by `122` automated tests and Chrome E2E checks.
+> - **Architecture & Impact:** Engineered a sequential `PipelineContext` coordinator driving parallel 4-query live web retrieval, domain-spam filtering, Groq model-cascade failover, truncated-JSON recovery, a cross-stage `DecisionEngine` consistency auditor, and a cache-grounded Conversational Advisor — delivering 14-section consulting dossiers verified by `144` automated tests and Chrome E2E checks.
 
 ### Option B — Data Scientist / Applied AI Role
 > **AI Startup Idea Validator — Evidence-Grounded Market Intelligence System** *(Python, Pydantic, NLP Prompting, Tavily Search, FastAPI)*
@@ -64,7 +64,7 @@
 > Founders often get false confidence from generic AI chatbots that invent competitors and market numbers. To solve that, this system orchestrates 7 specialized agents plus a qualitative Decision Engine through a shared `PipelineContext`:
 > - **Live Evidence & Transparency:** Runs 4 parallel web queries, filters noisy domains, and exposes retrieved source links alongside explicit **Missing Evidence** flags when figures aren't verified.
 > - **Consulting-Grade Dossier:** Delivers TAM/SAM/SOM sizing, competitor pricing & moat analysis, categorized SWOT risks, MoSCoW MVP scoping, a 7-30-90 day Go-To-Market playbook, and one-click PDF/Markdown exports.
-> - **Cache-Grounded Conversational Advisor & Feedback Loop:** Lets founders stress-test trade-offs and failure modes interactively using cached dossier context—plus strict security headers, sliding-window rate limiting, and 122 automated backend tests.
+> - **Cache-Grounded Conversational Advisor & Feedback Loop:** Lets founders stress-test trade-offs and failure modes interactively using cached dossier context—plus strict security headers, sliding-window rate limiting, and 144 automated backend tests.
 >
 > Live Demo & Architecture -> [GitHub Repository & Docs]
 > #AI #MultiAgentSystems #FastAPI #React #StartupValidation #LLM #MLOps
