@@ -67,21 +67,21 @@ export const HomePage = () => {
   const steps = [
     {
       step: '01',
-      title: 'Describe Your Concept',
+      title: 'Describe Your Venture Concept',
       description:
-        'Share a plain-English summary of the startup idea, target users, or problem you want to solve.',
+        'Share a plain-English summary of your target buyer, problem urgency, solution, and monetization angle.',
     },
     {
       step: '02',
-      title: '8-Stage Sequential Pipeline',
+      title: 'Live Market & Competitor Research',
       description:
-        'ValidationOrchestrator runs Idea, Search (Tavily), Market, Competitor, SWOT, MVP Recommendation, and Go-To-Market agents.',
+        'Parallel web intelligence gathers market sizing signals, verified competitor pricing, risk patterns, and execution gaps.',
     },
     {
       step: '03',
-      title: 'Explore, Export & Ask Advisor',
+      title: 'Review, Export & Ask Advisor',
       description:
-        'Inspect interactive dashboard cards, export as Markdown or PDF, and ask follow-up strategy questions via Conversational Advisor.',
+        'Read your executive strategy brief in seconds, download Markdown or PDF, and stress-test trade-offs with AI Advisor.',
     },
   ];
 
@@ -101,8 +101,8 @@ export const HomePage = () => {
           </h1>
 
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto">
-            Turn a plain-English idea into an investor-grade 14-section dossier: real competitors,
-            grounded market sizing, prioritized actions, MVP scope, and Go-To-Market playbook.
+            Turn a plain-English startup idea into a consulting-grade strategy brief: grounded market
+            sizing, live competitors, execution roadmap, and cited evidence.
           </p>
         </div>
 

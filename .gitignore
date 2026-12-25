@@ -35,6 +35,8 @@ pnpm-debug.log*
 lerna-debug.log*
 frontend/dist/
 frontend/dist-ssr/
+frontend/playwright-report/
+frontend/test-results/
 *.local
 
 # Environment variables & secrets

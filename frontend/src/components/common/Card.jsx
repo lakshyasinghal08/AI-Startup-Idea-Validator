@@ -17,8 +17,8 @@ export const Card = ({
       className={`bg-white rounded-xl border border-slate-200/90 shadow-sm transition-shadow ${className}`}
     >
       {(title || subtitle || headerAction || Icon) && (
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-[200px] flex-1">
             {Icon && (
               <div
                 className={`w-9 h-9 rounded-lg border flex items-center justify-center flex-shrink-0 ${iconClassName}`}

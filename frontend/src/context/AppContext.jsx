@@ -1,23 +1,78 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-/**
- * Global App Context
- * Manages shared state such as recent idea validations and user preferences.
- * Placeholder for Milestone 1. Extended in Milestone 5 for user authentication.
- */
+const STORAGE_KEY = 'startup_validator_recent_reports_v1';
+const MAX_RECENT = 5;
 
 const AppContext = createContext(null);
 
 export const AppProvider = ({ children }) => {
-  const [recentIdeas, setRecentIdeas] = useState([]);
-  const [activeIdea, setActiveIdea] = useState(null);
+  const [recentReports, setRecentReports] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [activeReport, setActiveReport] = useState(null);
+  const [advisorDrawerOpen, setAdvisorDrawerOpen] = useState(false);
 
-  const addRecentIdea = (idea) => {
-    setRecentIdeas((prev) => [idea, ...prev]);
-  };
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recentReports.slice(0, MAX_RECENT)));
+    } catch {
+      // Ignore quota / privacy mode storage restrictions
+    }
+  }, [recentReports]);
+
+  const addRecentReport = useCallback((report) => {
+    if (!report || !report.id) return;
+    setActiveReport(report);
+    setRecentReports((prev) => {
+      const filtered = prev.filter((item) => item?.id !== report.id);
+      return [
+        {
+          id: report.id,
+          title: report.title || 'Untitled Venture',
+          industry: report.industry || 'Technology',
+          score: report.overall_validation_score || report.scores?.overall || null,
+          verdict: report.strategic_decision?.executive_decision?.verdict || null,
+          savedAt: new Date().toISOString(),
+          report,
+        },
+        ...filtered,
+      ].slice(0, MAX_RECENT);
+    });
+  }, []);
+
+  const selectRecentReport = useCallback((reportObj) => {
+    if (!reportObj) return;
+    setActiveReport(reportObj);
+  }, []);
+
+  const clearRecentReports = useCallback(() => {
+    setRecentReports([]);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   return (
-    <AppContext.Provider value={{ recentIdeas, activeIdea, setActiveIdea, addRecentIdea }}>
+    <AppContext.Provider
+      value={{
+        recentReports,
+        activeReport,
+        setActiveReport,
+        addRecentReport,
+        selectRecentReport,
+        clearRecentReports,
+        advisorDrawerOpen,
+        setAdvisorDrawerOpen,
+      }}
+    >
       {children}
     </AppContext.Provider>
   );
