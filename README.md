@@ -714,7 +714,7 @@ Developed as part of the **Infosys Springboard Virtual Internship 7.0**. Work al
 | Team Member | Role | Core Technical Contributions |
 | :--- | :--- | :--- |
 | **Lakshya Singhal** | Project Lead & Full Stack Architect | Overall Clean Architecture layout, FastAPI server scaffolding, multi-provider LLM service architecture with Groq LPU inference, GitHub Actions CI/CD workflows, Vercel/Render deployment orchestration, and documentation synthesis. |
-| **Poojitha B** | Senior AI & Backend Engineer | `IdeaAgent` design for structured startup venture attribute extraction, Pydantic v2 domain schemas (`IdeaCreateRequest`, `IdeaValidationResponse`), strict HTTP 400 error handling, and business framework research (Lean Canvas / BMC). |
+| **Poojitha D** | Senior AI & Backend Engineer | `IdeaAgent` design for structured startup venture attribute extraction, Pydantic v2 domain schemas (`IdeaCreateRequest`, `IdeaValidationResponse`), strict HTTP 400 error handling, and business framework research (Lean Canvas / BMC). |
 | **Sahil** | Senior Backend & Search Engineer | `TavilySearchService` REST integration, `SearchAgent` multi-vector query generation, direct search route controllers, search engine benchmarking, and backend unit test suite (`test_health.py`). |
 | **Supritha N** | Senior Frontend & UI/UX Engineer | Minimalist single-input UI design, progressive loading indicators, consulting dossier report presentation view, centralized Axios HTTP client with error interceptors, and responsive Tailwind styling. |
 
