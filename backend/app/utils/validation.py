@@ -260,3 +260,100 @@ def assess_evidence_quality(
         "verified_competitor_count": direct_count,
         "note": note,
     }
+
+
+_GENERIC_AI_PHRASES_RE = re.compile(
+    r"(?:^|\s)(?:it is (?:important|worth) (?:to )?note(?: that)?|"
+    r"in today'?s (?:fast-paced|rapidly evolving|competitive) (?:world|landscape|market)|"
+    r"in conclusion|needless to say|at the end of the day|all things considered|"
+    r"leveraging cutting-edge ai(?: solutions)?)[,:]?\s*",
+    flags=re.IGNORECASE,
+)
+
+
+def strip_generic_ai_phrases(text: Any) -> str:
+    """Remove repetitive boilerplate AI filler phrases while preserving factual substance."""
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    cleaned = _GENERIC_AI_PHRASES_RE.sub(" ", raw)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    cleaned = re.sub(r"([.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), cleaned)
+    if cleaned and cleaned[0].islower() and raw[0].isupper():
+        cleaned = cleaned[0].upper() + cleaned[1:]
+    return cleaned
+
+
+def transform_tavily_evidence(
+    raw_snippets: list[Any] | None,
+    industry: str = "",
+    problem_hint: str = "",
+    max_items: int = 5,
+) -> list[dict[str, Any]]:
+    """
+    Transform raw Tavily snippets into structured 6-step consulting intelligence:
+    Finding -> Interpretation -> Business Meaning -> Recommendation -> Evidence -> Confidence.
+    Preserves market_finding/founder_insight/recommended_action compatibility aliases.
+    """
+    diverse, _ = select_diverse_evidence(
+        list(raw_snippets or []),
+        max_items=max_items,
+        max_per_domain=2,
+        content_limit=360,
+    )
+    sector = industry.strip() or "this sector"
+    pain = extract_search_keywords(problem_hint, max_terms=5) or "the target workflow"
+    unique_domains = {
+        extract_domain(item.get("url", "")) or item.get("url", "")
+        for item in diverse
+        if item.get("url")
+    }
+    confidence_tier = (
+        "High" if len(unique_domains) >= 4 else "Moderate" if len(unique_domains) >= 2 else "Limited"
+    )
+    transformed: list[dict[str, Any]] = []
+
+    for item in diverse:
+        title = item["title"]
+        url = item["url"]
+        domain = extract_domain(url) or url
+        content = strip_generic_ai_phrases(item["content"])
+        first_sentence = re.split(r"(?<=[.!?])\s+", content, maxsplit=1)[0].strip()
+        if len(first_sentence) > 190:
+            first_sentence = first_sentence[:187].rstrip(" ,;:") + "..."
+
+        lower_text = f"{title} {content}".lower()
+        if any(kw in lower_text for kw in ("pricing", "$", "tier", "plan", "cost")):
+            interpretation = f"Establishes active buyer spending and price anchoring for {pain} in {sector}."
+            meaning = f"Buyers already allocate budget here; positioning simpler or below {domain} opens a direct conversion wedge."
+            recommendation = f"Benchmark pilot pricing directly against tiers referenced on {domain}."
+        elif any(kw in lower_text for kw in ("cagr", "market", "billion", "million", "growth", "trend")):
+            interpretation = f"Indicates active category budget expansion and buyer modernization in {sector}."
+            meaning = "Market timing favors focused automation while legacy vendors modernize slowly."
+            recommendation = "Pair macro category timing with 10 discovery calls confirming acute monthly urgency."
+        elif any(kw in lower_text for kw in ("barrier", "challenge", "compliance", "hipaa", "integration", "churn")):
+            interpretation = f"Surfaces structural onboarding or compliance friction around {pain}."
+            meaning = "Adoption hinges on low-friction onboarding and regulatory trust rather than feature bloat."
+            recommendation = "De-risk this barrier in Week 1 via concierge setup before building complex integrations."
+        else:
+            interpretation = f"Confirms active incumbent or substitute tooling serving {sector} workflows."
+            meaning = f"Isolating workflows still handled outside tools on {domain} exposes an entry wedge."
+            recommendation = "Interview 5 active users of this alternative to pinpoint daily switching frustrations."
+
+        finding = first_sentence or title
+        transformed.append({
+            # Canonical 6-step pipeline fields
+            "finding": finding,
+            "interpretation": interpretation,
+            "business_meaning": meaning,
+            "recommendation": recommendation,
+            "evidence": url,
+            "confidence": confidence_tier,
+            # Backward-compatible aliases
+            "market_finding": finding,
+            "founder_insight": meaning,
+            "recommended_action": recommendation,
+            "source_domain": domain,
+        })
+
+    return transformed

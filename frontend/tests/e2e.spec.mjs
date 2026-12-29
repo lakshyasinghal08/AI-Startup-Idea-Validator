@@ -353,19 +353,22 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
     await expect(page.getByText(/Research & Synthesis Stages/i)).toBeVisible();
     await saveScreenshot(page, '02-loading-state.png');
 
-    // 3. View 1: Investor-Grade Decision Hero + Startup Evaluation Snapshot + Investor Snapshot Mode
+    // 3. View 1: 15-Second Decision Dashboard + Gauges + Investor Snapshot Mode
     await expect(page.getByRole('heading', { name: 'ClinicTriage AI' })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('#view-brief').getByText('PROCEED')).toBeVisible();
-    await expect(page.locator('#view-brief').getByText('Startup Evaluation Snapshot')).toBeVisible();
-    await expect(page.locator('#view-brief').getByText(/Supporting Signals:/i)).toBeVisible();
+    await expect(page.locator('#view-brief').getByText(/Market Readiness/i).first()).toBeVisible();
+    await expect(page.locator('#view-brief').getByText(/Confidence Meter/i)).toBeVisible();
+    await expect(page.locator('#view-brief').getByText(/Execution Complexity/i)).toBeVisible();
+    await expect(page.locator('#view-brief').getByText(/Business Health Score/i)).toBeVisible();
     await saveScreenshot(page, '03-report-overview-desktop.png');
 
     await page.getByRole('button', { name: /Investor Snapshot/i }).click();
-    await expect(page.getByText(/Competitive Landscape & Winning Edge/i)).toBeVisible();
-    await page.getByRole('button', { name: /Inspect Full 5-View Intelligence Dossier/i }).click();
+    await expect(page.getByText(/One-Page Investor Snapshot/i)).toBeVisible();
+    await expect(page.getByText(/90-Day Recommendation/i)).toBeVisible();
+    await page.getByRole('button', { name: /Inspect Full Consulting Dossier/i }).click();
 
     await page.getByRole('button', { name: /Investor & Founder Lens/i }).click();
-    await expect(page.getByText(/Venture Capital Diligence/i).first()).toBeVisible();
+    await expect(page.getByText(/Investor Diligence Perspective/i).first()).toBeVisible();
 
     // Verify SINGLE Tablist Navigation + Zero Nested Sub-Tablists
     await expect(page.getByRole('tablist')).toHaveCount(1);
@@ -378,9 +381,9 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
       'aria-selected',
       'true'
     );
-    await expect(page.getByText('Market Opportunity Indicator').first()).toBeVisible();
+    await expect(page.getByText('Market Insight').first()).toBeVisible();
     await expect(page.getByText('Competition Position Map').first()).toBeVisible();
-    await expect(page.getByText('Where You Can Win').first()).toBeVisible();
+    await expect(page.getByText(/So Where Is YOUR Opportunity\?/i).first()).toBeVisible();
     await expect(page.getByText('Phreesia').first()).toBeVisible();
 
     // 5. View 3: Strategy & Risks
@@ -401,9 +404,9 @@ test.describe('AI Startup Idea Validator End-to-End UX & Responsive Verification
 
     // 7. View 5: Evidence & Sources
     await page.getByRole('tab', { name: '5. Evidence & Sources' }).click();
-    await expect(page.locator('#view-evidence').getByText(/Evidence & Verification Audit/i)).toBeVisible();
-    await expect(page.locator('#view-evidence').getByText('Open phreesia.com').first()).toBeVisible();
-    await expect(page.locator('#view-evidence').getByText(/Missing Evidence & Unverified Gaps/i)).toBeVisible();
+    await expect(page.locator('#view-evidence').getByText(/Evidence & Verification Brief/i)).toBeVisible();
+    await expect(page.locator('#view-evidence').getByText('Source: phreesia.com').first()).toBeVisible();
+    await expect(page.locator('#view-evidence').getByText(/Validation Needed:/i).first()).toBeVisible();
 
     // 8. Persistent Slide-Over Advisor Drawer + Feedback Loop
     await page.getByRole('button', { name: /Ask AI Startup Advisor/i }).click();

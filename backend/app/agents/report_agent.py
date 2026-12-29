@@ -10,7 +10,11 @@ from typing import Any
 
 from app.core.logging import logger
 from app.utils.helpers import clean_unique_strings, serialize_model
-from app.utils.validation import assess_evidence_quality
+from app.utils.validation import (
+    assess_evidence_quality,
+    strip_generic_ai_phrases,
+    transform_tavily_evidence,
+)
 
 
 class ReportAgent:
@@ -132,26 +136,49 @@ class ReportAgent:
             "Demand for transparent benchmarking, real-time analytics, and quantifiable ROI metrics.",
         ]
 
-        if search_snippets and len(search_snippets) > 0:
-            raw_snippet = " ".join(str(search_snippets[0].get("content", "")).split())
-            parts = [f"External market research confirms active demand across the {industry} sector."]
+        interpreted_signals = (
+            (market_data or {}).get("interpreted_signals")
+            or transform_tavily_evidence(
+                search_snippets,
+                industry=industry,
+                problem_hint=problem,
+                max_items=4,
+            )
+        )
+
+        if interpreted_signals:
+            top_signal = interpreted_signals[0]
+            parts = []
             if market_size_str and growth_str:
                 parts.append(
-                    f"Available market estimates place total demand around {market_size_str}, growing at {growth_str}."
+                    f"Verified category signals in {industry} place addressable demand at {market_size_str} ({growth_str})."
                 )
             elif market_size_str:
-                parts.append(f"Available market estimates place total demand around {market_size_str}.")
+                parts.append(f"Available market benchmarks in {industry} point to {market_size_str}.")
             elif growth_str:
-                parts.append(f"Projected category growth rate is {growth_str}.")
+                parts.append(f"{industry} shows an observed expansion trajectory of {growth_str}.")
+            else:
+                parts.append(f"Current quantitative evidence in {industry} is limited; qualitative buyer signals indicate targeted workflow demand.")
+
             if drivers_str:
-                parts.append(f"Adoption is primarily driven by {drivers_str}.")
-            if raw_snippet:
-                parts.append(f'Supporting research excerpt: "{raw_snippet}"')
-            market_research = " ".join(parts)
+                parts.append(f"Why buyers adopt now: {drivers_str}.")
+            interp_txt = top_signal.get("interpretation") or ""
+            meaning_txt = top_signal.get("business_meaning") or ""
+            rec_txt = top_signal.get("recommendation") or top_signal.get("recommended_action") or ""
+            ev_domain = top_signal.get("source_domain") or top_signal.get("evidence") or ""
+            sig_conf = top_signal.get("confidence") or "Moderate"
+            if interp_txt:
+                parts.append(f"Interpretation: {interp_txt}")
+            parts.append(
+                f"Business Meaning: {meaning_txt} "
+                f"Recommendation (What to do next): {rec_txt} "
+                f"Evidence: {ev_domain} (Confidence: {sig_conf})."
+            )
+            market_research = strip_generic_ai_phrases(" ".join(parts))
         else:
             market_research = (
-                f"Qualitative market analysis indicates structural tailwinds across the {industry} landscape "
-                f"for {customers}, favoring specialized, outcome-oriented solutions over manual workflows."
+                f"Current evidence is limited for precise sizing in {industry}; "
+                f"validate immediate purchasing urgency and willingness-to-pay directly with {customers}."
             )
 
         # Opportunities & Risks deduplicated across SWOTAgent & MarketAgent without repetition
@@ -242,7 +269,10 @@ class ReportAgent:
                     break
                 rec_list.append(step)
 
-        recommendations = rec_list[:5]
+        recommendations = clean_unique_strings(
+            [strip_generic_ai_phrases(item) for item in rec_list],
+            max_items=5,
+        )
 
         # Dynamic, evidence-grounded scores (preserving explicit idea_evaluation scores when supplied)
         raw_demand = (market_data or {}).get("market_demand_score", 82.0)
@@ -436,31 +466,37 @@ class ReportAgent:
         )
 
         # 1. Executive Summary
-        executive_summary = (
-            f"'{name}' scores {overall_score}/100 in overall startup viability within the {industry} sector "
-            f"(evidence confidence: {evidence_assessment['confidence_level']} across {evidence_assessment['unique_domain_count']} domain(s)).{verdict_clause} "
-            f"The business targets {customers} by solving a clear customer need ({problem}) through a {business_model} approach.{low_evidence_clause}{conflict_clause}"
+        rationale_note = str(exec_decision.get("should_proceed_rationale") or "").strip()
+        rationale_clause = f" {rationale_note}" if rationale_note else ""
+        executive_summary = strip_generic_ai_phrases(
+            f"'{name}' scores {overall_score}/100 in overall startup viability within {industry} "
+            f"(evidence confidence: {evidence_assessment['confidence_level']} across {evidence_assessment['unique_domain_count']} source domain(s)).{verdict_clause}{rationale_clause} "
+            f"Core bet: serve {customers} on '{problem}' using a {business_model} wedge.{low_evidence_clause}{conflict_clause}"
         )
 
         # 2. Startup Overview
-        startup_overview = (
-            f"'{name}' operates in the {industry} industry with a focus on {value_prop}. "
-            f"Using a {business_model} business model, the product is built to help {customers} achieve better outcomes with less manual effort."
+        gap_clause = (
+            f" Initial competitive wedge centers on '{market_gap_text}'."
+            if market_gap_text
+            else ""
+        )
+        startup_overview = strip_generic_ai_phrases(
+            f"'{name}' operates in {industry} around a {business_model} model, delivering {value_prop} for {customers}.{gap_clause}"
         )
 
         # 3. Problem Statement
-        problem_statement = (
-            f"{problem} Without a dedicated solution, {customers} often fall back on fragmented tools, spreadsheets, or manual workarounds that take too much time and yield inconsistent results."
+        problem_statement = strip_generic_ai_phrases(
+            f"{problem} Today, {customers} absorb this friction through disconnected spreadsheets, manual handoffs, or rigid horizontal tools—creating measurable delays, rework, and inconsistent outcomes."
         )
 
         # 4. Proposed Solution
-        proposed_solution = (
-            f"{solution} By structuring this workflow into a focused {business_model} product, '{name}' gives {customers} a faster, clearer, and more reliable way to get results."
+        proposed_solution = strip_generic_ai_phrases(
+            f"{solution} Packaged as a focused {business_model} workflow, '{name}' replaces manual workarounds so {customers} capture faster turnaround and auditable ROI."
         )
 
         # 5. Target Customers
-        target_customers = (
-            f"The core audience is {customers}. Early adoption is most likely among users experiencing this problem weekly who are ready to test a simpler, purpose-built alternative before expanding to broader institutional buyers."
+        target_customers = strip_generic_ai_phrases(
+            f"Primary buyer segment: {customers}. Highest near-term conversion comes from teams experiencing '{problem}' on a weekly cadence before expanding into broader institutional accounts."
         )
 
         # 11 / 16. Final Conclusion / Verdict (honest when verdict is Caution/Pivot or evidence is weak)
@@ -471,8 +507,8 @@ class ReportAgent:
         )
         if decision_verdict == "Pivot / Refine Scope":
             base_verdict = (
-                f"'{name}' verdict: {decision_verdict}. Resolved critical scope, positioning, or evidence gaps identified across the pipeline "
-                f"must be addressed via narrow discovery experiments before committing full build budget."
+                f"'{name}' verdict: {decision_verdict}. Critical scope, positioning, or evidence gaps identified across the pipeline "
+                f"must be resolved through targeted customer discovery before committing engineering build budget."
             )
         elif evidence_assessment["confidence_level"] in ("Low", "Limited"):
             base_verdict = (
@@ -480,16 +516,16 @@ class ReportAgent:
                 or f"'{name}' shows conceptual alignment in {industry}, but retrieved public evidence is sparse ({evidence_assessment['unique_domain_count']} source domain(s))."
             )
             if "sparse" not in base_verdict.lower() and "evidence" not in base_verdict.lower():
-                base_verdict = f"{base_verdict} Because retrieved live web evidence is limited, validate pricing and buyer urgency through 10–15 customer interviews first."
+                base_verdict = f"{base_verdict} Because live web evidence is limited, validate willingness to pay and buyer urgency via 10–15 customer interviews first."
         else:
             base_verdict = (
                 swot_summary
                 or (
-                    f"'{name}' presents a viable opportunity in {industry} with clear alignment between the customer problem and proposed solution. "
-                    f"Focus first on validating willingness to pay with a narrow group of early users, keeping scope lean, and refining the {business_model} pricing model based on pilot feedback."
+                    f"'{name}' represents an actionable opportunity in {industry} supported by {tam} / {cagr} demand signals. "
+                    f"Next priority: run narrow design-partner pilots with {customers}, keep MVP scope tight, and validate {business_model} unit economics before paid acquisition."
                 )
             )
-        final_conclusion = f"{base_verdict}{conflict_clause}".strip()
+        final_conclusion = strip_generic_ai_phrases(f"{base_verdict}{conflict_clause}".strip())
 
         founder_intel = decision_dict.get("founder_intelligence") or {}
         action_roadmap = {

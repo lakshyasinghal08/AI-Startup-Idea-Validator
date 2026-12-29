@@ -4,8 +4,8 @@ Multi-Domain AI Quality & Validation Evaluation Suite
 Tests AI pipeline intelligence, validation layers, search query quality,
 anti-hallucination filters, context propagation, and consulting output consistency
 across 10 diverse startup domains:
-    Healthcare, EdTech, FinTech, AI SaaS, E-commerce,
-    Agriculture, Cybersecurity, Climate Tech, Creator Economy, B2B SaaS.
+    Healthcare, FinTech, EdTech, Climate Tech, Marketplace,
+    AI SaaS, Manufacturing, Agriculture, Logistics, Cybersecurity.
 """
 
 from unittest.mock import MagicMock
@@ -22,8 +22,9 @@ from app.agents.orchestrator import ValidationOrchestrator
 from app.agents.report_agent import ReportAgent
 from app.agents.search_agent import SearchAgent
 from app.agents.swot_agent import SWOTAgent
-from app.prompt import MARKET_ANALYSIS_PROMPT
+from app.prompt import CONVERSATIONAL_ADVISOR_PROMPT, MARKET_ANALYSIS_PROMPT
 from app.services.advisor_service import AdvisorService
+from app.services.decision_engine import StrategicDecisionEngine
 from app.utils.helpers import summarize_competitor_context
 from app.utils.validation import (
     assess_evidence_quality,
@@ -32,19 +33,21 @@ from app.utils.validation import (
     extract_search_keywords,
     filter_competitor_entries,
     select_diverse_evidence,
+    strip_generic_ai_phrases,
+    transform_tavily_evidence,
 )
 
 TEN_DOMAIN_SCENARIOS = [
     ("Healthcare", "ClinicTriage AI", "AI pre-visit symptom intake and EHR routing for independent outpatient clinics", "Clinic administrators and physicians"),
-    ("EdTech", "SkillPath AI", "Adaptive coding and behavioral interview coaching with automated rubric feedback", "Graduating STEM students and bootcamps"),
     ("FinTech", "TreasuryPulse", "Automated multi-bank cash flow forecasting and FX hedging alerts for SMB CFOs", "Mid-market finance controllers"),
-    ("AI SaaS", "PromptGuard Ops", "Real-time LLM hallucination monitoring and PII redaction proxy for engineering teams", "AI platform engineers"),
-    ("E-commerce", "FitReturn Zero", "Computer-vision garment sizing fit predictor reducing apparel returns for Shopify brands", "DTC apparel brands"),
-    ("Agriculture", "SoilSense IoT", "Low-power soil moisture telemetry and precision irrigation scheduling for smallholder farms", "Commercial orchard and row-crop growers"),
-    ("Cybersecurity", "VendorShield", "Continuous SaaS shadow-IT discovery and SOC2 vendor risk monitoring for mid-market security", "CISOs at 100-500 person firms"),
+    ("EdTech", "SkillPath AI", "Adaptive coding and behavioral interview coaching with automated rubric feedback", "Graduating STEM students and bootcamps"),
     ("Climate Tech", "GridFlex AI", "Commercial HVAC peak-shaving battery dispatch software cutting utility demand charges", "Commercial building energy managers"),
-    ("Creator Economy", "SponsorLedger", "Automated sponsorship pricing benchmarks, deliverables tracking, and invoicing for mid-tier creators", "YouTube and newsletter creators"),
-    ("B2B SaaS", "RenewalRadar", "Product-telemetry churn prediction and automated renewal playbooks for vertical SaaS teams", "VP Customer Success teams"),
+    ("Marketplace", "LocalCraft Exchange", "B2B vetted regional packaging supplier marketplace with instant freight quoting", "Independent CPG brand buyers"),
+    ("AI SaaS", "PromptGuard Ops", "Real-time LLM hallucination monitoring and PII redaction proxy for engineering teams", "AI platform engineers"),
+    ("Manufacturing", "ShopFloor Vision", "Edge-camera CNC defect detection and scrap root-cause alerts for precision machine shops", "Plant quality directors"),
+    ("Agriculture", "SoilSense IoT", "Low-power soil moisture telemetry and precision irrigation scheduling for smallholder farms", "Commercial orchard and row-crop growers"),
+    ("Logistics", "DockSync AI", "Automated LTL yard slot scheduling and detention-fee alerts for regional cold-chain warehouses", "Warehouse operations managers"),
+    ("Cybersecurity", "VendorShield", "Continuous SaaS shadow-IT discovery and SOC2 vendor risk monitoring for mid-market security", "CISOs at 100-500 person firms"),
 ]
 
 
@@ -340,3 +343,112 @@ def test_multi_domain_ai_quality_pipeline_evaluation(domain, name, pitch, audien
     assert "Incumbent Alpha" in reply.answer
     assert reply.referenced_sections == ["Competitor Analysis", "Go-To-Market Strategy"]
     assert mock_tavily.search.call_count == 4
+
+
+def test_consulting_intelligence_and_tavily_transformation():
+    """
+    Verify cliché stripping, structured Tavily intelligence synthesis, zero raw snippet leakage
+    in ReportAgent.market_research, explicit DecisionEngine Why Proceed/Caution/Pivot rationales,
+    and mentor-style Advisor prompting.
+    """
+    cleaned = strip_generic_ai_phrases(
+        "It is important to note that buyers want ROI. In conclusion, target SMB finance leads."
+    )
+    assert "it is important to note" not in cleaned.lower()
+    assert "in conclusion" not in cleaned.lower()
+    assert "Buyers want ROI" in cleaned
+    assert "Target SMB finance leads" in cleaned
+
+    transformed = transform_tavily_evidence(
+        [
+            {
+                "title": "Cold-Chain Logistics Forecast",
+                "url": "https://freightpulse.org/coldchain",
+                "content": "Cold-chain dock detention fees cost US shippers $1.4B annually with 14% CAGR automation adoption.",
+            }
+        ],
+        industry="Logistics",
+        problem_hint="Automated LTL yard slot scheduling",
+    )
+    assert len(transformed) == 1
+    signal = transformed[0]
+    for key in ("market_finding", "business_meaning", "founder_insight", "recommended_action", "evidence"):
+        assert signal[key].strip()
+
+    report = ReportAgent().compile_report(
+        extracted_idea={
+            "startup_name": "DockSync AI",
+            "industry": "Logistics",
+            "problem_statement": "LTL carriers wait 3+ hours at regional cold-chain loading docks.",
+            "proposed_solution": "Predictive yard slot booking with automated detention alerts.",
+            "target_customers": "Warehouse operations managers",
+            "business_model": "Per-facility SaaS",
+        },
+        search_snippets=[
+            {"title": "Freight Study", "url": "https://freightpulse.org/report", "content": "Warehouse detention costs rise 14% YoY."},
+            {"title": "Yard SaaS Pricing", "url": "https://yardpricing.io/plans", "content": "Competitors charge $499/facility/mo."},
+        ],
+        market_data={"industry": "Logistics", "tam": "$3.2B", "cagr": "14%", "market_demand_score": 85},
+    )
+    assert "Supporting research excerpt:" not in report["market_research"]
+    assert "Business Meaning:" in report["market_research"] or "Founder Action:" in report["market_research"]
+
+    engine = StrategicDecisionEngine()
+    base_idea = {"startup_name": "DockSync AI", "industry": "Logistics", "target_customers": "Warehouse managers", "business_model": "SaaS"}
+    four_domains = [
+        {"title": "Market", "url": "https://a.com/1", "content": "$4B TAM growing 18%"},
+        {"title": "Comp", "url": "https://b.org/2", "content": "LegacyYMS pricing $499/mo"},
+        {"title": "Bench", "url": "https://c.io/3", "content": "Dock scheduling automation"},
+        {"title": "Ops", "url": "https://d.net/4", "content": "Carrier slot analytics"},
+    ]
+    proceed_brief = engine.synthesize(
+        consolidated_idea=base_idea,
+        search_results=four_domains,
+        market_data={"market_demand_score": 88, "tam": "$4B", "cagr": "18%", "opportunities": ["Automation pull"]},
+        competitor_data={
+            "direct_competitors": [{"name": "LegacyYMS", "pricing": "$499/mo"}],
+            "market_gap": "SMB cold-chain slots",
+            "defensive_moats": ["Yard arrival telemetry", "Facility dock schedule network"],
+        },
+        swot_data={
+            "strengths": ["Fast onboarding", "API sync", "Low CAC"],
+            "opportunities": ["Rising 18% CAGR cold-chain automation demand"],
+            "risk_severity": {"overall": "Low"},
+        },
+        mvp_data={
+            "estimated_mvp_timeline": "4 weeks",
+            "must_have_features": [{"name": "Slot Queue", "implementation_effort": "Low"}],
+            "success_criteria": [{"criterion": ">= 40% Week-4 pilot retention"}],
+        },
+        gtm_data={"beachhead_market": {"statement": "Midwest cold-chain hubs"}, "pricing_strategy": {"model": "$199/mo"}},
+    )
+    assert proceed_brief.executive_decision.verdict == "Proceed"
+    assert "Why Proceed:" in proceed_brief.executive_decision.should_proceed_rationale
+
+    caution_brief = engine.synthesize(
+        consolidated_idea=base_idea,
+        search_results=[{"url": "https://a.com/1"}],
+        market_data={"market_demand_score": 76},
+        competitor_data={"direct_competitors": [{"name": "LegacyYMS", "pricing": "$499/mo"}]},
+    )
+    assert caution_brief.executive_decision.verdict == "Proceed with Caution"
+    assert "Why Caution:" in caution_brief.executive_decision.should_proceed_rationale
+
+    pivot_brief = engine.synthesize(
+        consolidated_idea=base_idea,
+        search_results=[{"url": "https://a.com/1"}],
+        market_data={"market_demand_score": 45, "competition_level": "Intense"},
+        competitor_data={
+            "direct_competitors": [
+                {"name": "C1"}, {"name": "C2"}, {"name": "C3"}, {"name": "C4"}
+            ],
+            "defensive_moats": [],
+        },
+        swot_data={"weaknesses": ["Slow sales", "High CAC", "Thin moat"], "risk_severity": {"overall": "High"}},
+    )
+    assert pivot_brief.executive_decision.verdict == "Pivot / Refine Scope"
+    assert "Why Pivot:" in pivot_brief.executive_decision.should_proceed_rationale
+
+    assert "validation experiment" in CONVERSATIONAL_ADVISOR_PROMPT.lower()
+    assert "mvp scope cut" in CONVERSATIONAL_ADVISOR_PROMPT.lower()
+    assert "customer interview questions" in CONVERSATIONAL_ADVISOR_PROMPT.lower()

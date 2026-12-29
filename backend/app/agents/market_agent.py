@@ -15,7 +15,11 @@ from app.core.logging import logger
 from app.prompt import MARKET_ANALYSIS_PROMPT
 from app.services.llm_service import LLMService, llm_service
 from app.utils.helpers import clean_unique_strings
-from app.utils.validation import select_diverse_evidence
+from app.utils.validation import (
+    select_diverse_evidence,
+    strip_generic_ai_phrases,
+    transform_tavily_evidence,
+)
 
 
 class MarketAgent:
@@ -129,6 +133,13 @@ class MarketAgent:
 
         system_prompt = MARKET_ANALYSIS_PROMPT
 
+        interpreted_signals = transform_tavily_evidence(
+            raw_snippets,
+            industry=industry,
+            problem_hint=problem or solution,
+            max_items=5,
+        )
+
         startup_context = {
             "startup_name": startup_name,
             "industry": industry,
@@ -139,16 +150,20 @@ class MarketAgent:
         if extracted_idea.get("original_idea"):
             startup_context["original_idea"] = str(extracted_idea["original_idea"])
 
-        user_prompt = f"""Analyze the market opportunity and customer segmentation for this startup using the supplied information and search evidence.
+        user_prompt = f"""Analyze the market opportunity and customer segmentation using consulting synthesis.
 
 STARTUP INFORMATION:
 {json.dumps(startup_context, separators=(",", ":"), ensure_ascii=False)}
 
-TAVILY SEARCH EVIDENCE:
+INTERPRETED MARKET SIGNALS (Finding -> Interpretation -> Business Meaning -> Recommendation -> Evidence -> Confidence):
+{json.dumps(interpreted_signals, separators=(",", ":"), ensure_ascii=False)}
+
+TAVILY EVIDENCE REFERENCES:
 {json.dumps(evidence, separators=(",", ":"), ensure_ascii=False)}
 
-Conduct a rigorous market analysis. Ground all trends, sizing, and customer demand strictly in the provided evidence.
-If specific sizing figures are unavailable, state 'Quantitative sizing data not available in sources' and describe qualitative scale.
+INSTRUCTIONS:
+- Explain WHY demand exists, WHY timing matters, and WHY customers will buy — never copy raw search sentences verbatim.
+- Cite only verified sizing/CAGR from evidence; if unavailable, state "Quantitative sizing data not available in sources" honestly.
 """
 
         result = self.llm_service.generate_structured_json_sync(
@@ -217,8 +232,8 @@ If specific sizing figures are unavailable, state 'Quantitative sizing data not 
 
         standardized_output = {
             "industry": m_industry,
-            "market_size": market_size,
-            "growth_rate": growth_rate,
+            "market_size": strip_generic_ai_phrases(market_size),
+            "growth_rate": strip_generic_ai_phrases(growth_rate),
             "competition_level": competition_level,
             "market_maturity": market_maturity,
             "customer_segments": customer_segments,
@@ -226,18 +241,19 @@ If specific sizing figures are unavailable, state 'Quantitative sizing data not 
                 result.get("target_segments"), fallback=customer_segments
             ),
             "target_audience": target_audience,
-            "trends": trends,
-            "opportunities": opportunities,
-            "challenges": challenges,
+            "trends": [strip_generic_ai_phrases(t) for t in trends if strip_generic_ai_phrases(t)],
+            "opportunities": [strip_generic_ai_phrases(o) for o in opportunities if strip_generic_ai_phrases(o)],
+            "challenges": [strip_generic_ai_phrases(c) for c in challenges if strip_generic_ai_phrases(c)],
             "entry_barriers": entry_barriers,
             "demand_indicators": demand_indicators,
+            "interpreted_signals": interpreted_signals,
             "source_urls": result.get("source_urls") or source_urls,
             # Backwards compatibility for Milestone 1:
             "tam": tam,
             "sam": sam,
             "som": som,
             "cagr": cagr,
-            "demand_drivers": demand_drivers_text,
+            "demand_drivers": strip_generic_ai_phrases(demand_drivers_text),
             "market_demand_score": self._parse_demand_score(result.get("market_demand_score"), 82.0),
         }
 
