@@ -27,7 +27,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.logging import logger
-from app.prompt import IDEA_ANALYSIS_PROMPT
+from app.prompt import IDEA_ANALYSIS_PROMPT, REPORT_GENERATION_PROMPT
 
 
 class LLMConfigurationError(RuntimeError):
@@ -593,43 +593,6 @@ class LLMService:
         if not self.is_configured():
             raise LLMConfigurationError(f"{self.get_missing_key_name()} not configured.")
 
-        system_prompt = (
-            "You are a Senior Principal Venture Consultant.\n"
-            "Analyze the startup idea and live market search context to produce a structured JSON validation dossier.\n"
-            "CRITICAL: Ground findings strictly in evidence. Never invent statistics or fake competitors.\n"
-            "Return ONLY valid JSON matching this schema:\n"
-            "{\n"
-            '  "overall_score": 82.0,\n'
-            '  "feasibility_score": 85.0,\n'
-            '  "market_demand_score": 80.0,\n'
-            '  "uniqueness_score": 81.0,\n'
-            '  "executive_summary": "Concise executive synthesis.",\n'
-            '  "startup_overview": "Overview of venture positioning.",\n'
-            '  "problem_statement": "Detailed analysis of customer friction.",\n'
-            '  "proposed_solution": "Product architecture and solution.",\n'
-            '  "target_customers": "ICP and buyer personas.",\n'
-            '  "industry": "Industry sector.",\n'
-            '  "business_model": "Monetization and unit economics.",\n'
-            '  "market_research": "Evidence-grounded market findings.",\n'
-            '  "market_trends": ["Trend 1", "Trend 2"],\n'
-            '  "competitor_analysis": {\n'
-            '    "direct_competitors": [{"name": "Competitor 1", "vulnerability": "Gap 1"}],\n'
-            '    "indirect_competitors": ["Substitute 1"],\n'
-            '    "defensive_moats": ["Moat 1"]\n'
-            '  },\n'
-            '  "swot_analysis": {\n'
-            '    "strengths": ["Strength 1"],\n'
-            '    "weaknesses": ["Weakness 1"],\n'
-            '    "opportunities": ["Opportunity 1"],\n'
-            '    "threats": ["Threat 1"]\n'
-            '  },\n'
-            '  "opportunities": ["Growth lever 1"],\n'
-            '  "risks": ["Risk 1"],\n'
-            '  "recommendations": ["Recommendation 1"],\n'
-            '  "final_conclusion": "Strategic advisory verdict."\n'
-            "}"
-        )
-
         user_prompt = (
             f"Startup Name: {title}\n"
             f"Industry: {industry}\n"
@@ -640,7 +603,7 @@ class LLMService:
             f"Live Market Search Findings (from Tavily):\n{search_context_text}"
         )
 
-        parsed = self.generate_structured_json_sync(system_prompt, user_prompt, temperature=0.3)
+        parsed = self.generate_structured_json_sync(REPORT_GENERATION_PROMPT, user_prompt, temperature=0.3)
         return parsed
 
     # =========================================================================

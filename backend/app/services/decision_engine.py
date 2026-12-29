@@ -640,25 +640,60 @@ class StrategicDecisionEngine:
         severe_risk_squeeze = (
             exec_complexity_tier >= 4 and comp_tier >= 4 and diff_tier <= 3 and mvp_tier <= 3
         )
+        name = str(idea.get("startup_name") or "This venture")
+        industry = str(idea.get("industry") or "its target sector")
+        ev_domains = evidence_info.get("unique_domain_count", 0)
+        ev_conf = evidence_info.get("confidence_level", "Moderate")
+        moat_hint = (competitor.get("defensive_moats") or ["defensible workflow wedge"])[0]
+        gap_hint = str(competitor.get("market_gap") or "incumbent workflow friction")
+        mvp_timeline = str(mvp_dict.get("estimated_mvp_timeline") or "6 weeks")
+
         if high_conflicts > 0 or (opp_tier <= 2 and diff_tier <= 2) or severe_risk_squeeze:
             verdict = "Pivot / Refine Scope"
-            verdict_action_posture = "Modify idea / high execution risk — resolve core conflicts and narrow wedge first."
+            why_prefix = "Why Pivot"
+            pivot_triggers = [
+                f"{high_conflicts} high-severity cross-stage alignment conflict(s)" if high_conflicts > 0 else "",
+                f"elevated execution complexity ({exec_complexity_tier}/5) against {comp_tier}/5 competition" if severe_risk_squeeze else "",
+                f"limited differentiation/opportunity leverage ({diff_tier}/5)" if (opp_tier <= 2 and diff_tier <= 2) else "",
+            ]
+            reason_core = "; ".join(t for t in pivot_triggers if t) or "unresolved buyer-MVP-moat friction"
+            squeeze_tag = " (Modify idea / high execution risk)" if severe_risk_squeeze else ""
+            rationale = (
+                f"{verdict} — {why_prefix}{squeeze_tag}: {name} faces {reason_core} in {industry} "
+                f"({ev_conf} evidence across {ev_domains} domain(s)). "
+                f"Narrow v1 strictly around '{gap_hint[:110]}' and validate buyer commitment before scaling engineering spend."
+            )
         elif (
             opp_tier >= 4
             and diff_tier >= 4
             and mvp_tier >= 4
             and exec_complexity_tier <= 3
             and risk_tier <= 3
-            and evidence_info["confidence_level"] == "High"
+            and ev_conf == "High"
             and consistency.is_consistent
         ):
             verdict = "Proceed"
-            verdict_action_posture = "Proceed with disciplined MVP build and pilot launch."
+            why_prefix = "Why Proceed"
+            rationale = (
+                f"{verdict} — {why_prefix}: {name} pairs strong opportunity ({opp_tier}/5) and differentiation ({diff_tier}/5) "
+                f"with a {mvp_timeline} lean MVP ({mvp_tier}/5 launch readiness) anchored by '{moat_hint[:100]}'. "
+                f"Backed by {ev_conf} evidence across {ev_domains} independent domain(s) with zero cross-stage contradictions — proceed to pilot build."
+            )
         else:
             verdict = "Proceed with Caution"
-            verdict_action_posture = "Proceed with validation — test buyer willingness-to-pay and top risk assumptions before scaling."
+            why_prefix = "Why Caution"
+            caution_factors = [
+                f"{ev_conf} web evidence ({ev_domains} domain(s))" if ev_conf != "High" else "",
+                f"{consistency.conflicts_detected} alignment note(s) to resolve" if consistency.conflicts_detected > 0 else "",
+                f"execution complexity ({exec_complexity_tier}/5) or competition ({comp_tier}/5)" if (exec_complexity_tier >= 4 or comp_tier >= 4) else "",
+            ]
+            caution_text = "; ".join(c for c in caution_factors if c) or f"early validation assumptions in {industry}"
+            rationale = (
+                f"{verdict} — {why_prefix}: {name} targets a real pain wedge ('{gap_hint[:100]}'), "
+                f"yet readiness is tempered by {caution_text}. "
+                f"Run targeted willingness-to-pay validation on a {mvp_timeline} core loop before committing full build capital."
+            )
 
-        name = str(idea.get("startup_name") or "This venture")
         top_opps = [
             o for o in ((swot.get("opportunities") or [])[:2] + (market.get("opportunities") or [])[:2])
             if isinstance(o, str) and o.strip()
@@ -671,7 +706,7 @@ class StrategicDecisionEngine:
 
         first_criteria = mvp_dict.get("success_criteria") or []
         first_milestone = (
-            f"Complete MVP v1 ({mvp_dict.get('estimated_mvp_timeline') or '6 weeks'}) and validate: "
+            f"Complete MVP v1 ({mvp_timeline}) and validate: "
             f"{first_criteria[0].get('criterion') if first_criteria and isinstance(first_criteria[0], dict) else 'repeat pilot usage with first 10 target buyers'}."
         )
 
@@ -680,17 +715,6 @@ class StrategicDecisionEngine:
             f"Target segment accepts {((gtm_dict.get('pricing_strategy') or {}).get('model') or idea.get('business_model') or 'the proposed pricing model')} without long procurement cycles.",
             f"Core solution quality reliably outperforms '{(competitor.get('direct_competitors') or [{}])[0].get('name', 'current substitutes') if competitor.get('direct_competitors') and isinstance(competitor['direct_competitors'][0], dict) else 'manual workflows'}'.",
         ]
-
-        rationale = (
-            f"{verdict}: '{name}' addresses an evident customer problem in {idea.get('industry', 'its target sector')} "
-            f"with '{evidence_info['confidence_level']}' external evidence backing. "
-            f"{verdict_action_posture} "
-            + (
-                "Market attractiveness, differentiation, MVP feasibility, and GTM alignment support immediate pilot execution."
-                if verdict == "Proceed"
-                else f"Resolving {consistency.conflicts_detected} strategic alignment/evidence check(s) first prevents premature engineering burn."
-            )
-        )
 
         executive_decision = ExecutiveDecisionSummary(
             verdict=verdict,

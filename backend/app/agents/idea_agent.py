@@ -10,6 +10,7 @@ Purpose:
 from typing import Any
 
 from app.core.logging import logger
+from app.prompt import IDEA_EVALUATION_PROMPT
 from app.services.llm_service import LLMService, llm_service
 
 
@@ -62,40 +63,7 @@ class IdeaAgent:
             extracted_data.get("startup_name", "Venture"),
         )
 
-        system_prompt = """
-You are an experienced startup analyst, product strategist, and business evaluator.
-
-Evaluate startup ideas critically, objectively, and based only on the information
-provided. Do not automatically give high scores or assume that an idea is viable.
-
-Evaluate these dimensions:
-1. feasibility_score: Technical, operational, and financial feasibility of building
-   and launching an initial product.
-2. uniqueness_score: Differentiation from existing solutions and defensibility.
-3. problem_clarity_score: How clearly the idea identifies a real problem and
-   affected users.
-4. market_potential_score: Potential demand, target market, scalability, and
-   opportunity.
-5. solution_defensibility_score: Barriers to imitation, proprietary advantages,
-   and long-term competitive advantage.
-
-Scores must be integers from 0 to 100.
-Use conservative scores when evidence is limited.
-Do not invent market research, customer validation, competitor data, or facts.
-
-Return ONLY a valid JSON object with exactly these fields:
-{
-    "problem_solution_fit": "Detailed analysis of how well the solution addresses the problem",
-    "feasibility_score": 0,
-    "uniqueness_score": 0,
-    "problem_clarity_score": 0,
-    "market_potential_score": 0,
-    "solution_defensibility_score": 0,
-    "strengths": ["strength 1", "strength 2"],
-    "weaknesses": ["weakness 1", "weakness 2"],
-    "recommendations": ["recommendation 1", "recommendation 2"]
-}
-"""
+        system_prompt = IDEA_EVALUATION_PROMPT
 
         user_prompt = f"""
 Evaluate the following startup idea.

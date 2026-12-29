@@ -14,7 +14,6 @@ import {
   Printer,
 } from 'lucide-react';
 import Button from '@/components/common/Button';
-import QuickSummaryGrid from '@/components/validator/QuickSummaryGrid';
 import ReportFeedbackBar from '@/components/validator/ReportFeedbackBar';
 import AdvisorDrawer from '@/components/validator/workspace/AdvisorDrawer';
 import EvidenceSourceView from '@/components/validator/workspace/EvidenceSourceView';
@@ -176,6 +175,12 @@ export const ReportWorkspace = ({ report, onReset }) => {
             </h1>
             <p className="text-xs sm:text-sm text-muted">
               {report.industry} &bull; {report.business_model}
+              {activeView !== 'brief' && (
+                <span>
+                  {' '}
+                  &bull; <strong className="text-slate-700">{verdictLabel}</strong> ({overallScore}/100 &bull; {confidenceLabel} Confidence)
+                </span>
+              )}
             </p>
           </div>
 
@@ -335,9 +340,6 @@ export const ReportWorkspace = ({ report, onReset }) => {
         />
       ) : (
         <>
-          {/* Top 4 KPI Snapshot */}
-          <QuickSummaryGrid report={report} />
-
           {/* Sparse Evidence / Fallback Notice */}
           {(report.market_analysis?.evidence_confidence === 'Limited' ||
             !report.mvp_recommendations ||
@@ -394,30 +396,30 @@ export const ReportWorkspace = ({ report, onReset }) => {
             </div>
           </nav>
 
-          {/* Active Workspace View Content */}
+          {/* Active Workspace View Content (Logical Consulting Storyline) */}
           <div
             id="report-tabpanel-content"
             role="tabpanel"
             aria-labelledby={`tab-${activeView}`}
             className="space-y-6"
           >
-            <div id="view-brief" className={isVisible('brief') ? 'block' : 'hidden print:block'}>
+            <div id="view-brief" className={isVisible('brief') ? 'block animate-panel-in' : 'hidden print:block'}>
               <ExecutiveBrief report={report} />
             </div>
 
-            <div id="view-market" className={isVisible('market') ? 'block' : 'hidden print:block'}>
+            <div id="view-market" className={isVisible('market') ? 'block animate-panel-in' : 'hidden print:block'}>
               <MarketCompetitionView report={report} />
             </div>
 
-            <div id="view-strategy" className={isVisible('strategy') ? 'block' : 'hidden print:block'}>
+            <div id="view-strategy" className={isVisible('strategy') ? 'block animate-panel-in' : 'hidden print:block'}>
               <StrategyRiskView report={report} />
             </div>
 
-            <div id="view-execution" className={isVisible('execution') ? 'block' : 'hidden print:block'}>
+            <div id="view-execution" className={isVisible('execution') ? 'block animate-panel-in' : 'hidden print:block'}>
               <ExecutionPlanView report={report} />
             </div>
 
-            <div id="view-evidence" className={isVisible('evidence') ? 'block' : 'hidden print:block'}>
+            <div id="view-evidence" className={isVisible('evidence') ? 'block animate-panel-in' : 'hidden print:block'}>
               <EvidenceSourceView report={report} />
             </div>
           </div>
